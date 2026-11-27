@@ -95,7 +95,7 @@ window.monsterArtwork = {
 
     // Zinogre
     "Zinogre": "assets/monsters/zinogre.png",
-    "Stygian Zinogre": "assets/monsters/zinogre.png"
+    "Stygian Zinogre": "assets/monsters/zinogre.png",
 
         // Monster tambahan
     "Behemoth": "assets/monsters/behemoth.png",

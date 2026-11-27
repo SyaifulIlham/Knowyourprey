@@ -1,34 +1,101 @@
 // Pemetaan aset gambar lokal monster Monster Hunter: World & Iceborne
+// Mencakup monster dasar serta seluruh Subspecies dan Variant yang memakai gambar versi dasarnya
 window.monsterArtwork = {
+    // Anjanath
     "Anjanath": "assets/monsters/anjanath.png",
+    "Fulgur Anjanath": "assets/monsters/anjanath.png",
+
+    // Barioth
     "Barioth": "assets/monsters/barioth.png",
+    "Frostfang Barioth": "assets/monsters/barioth.png",
+
+    // Barroth
     "Barroth": "assets/monsters/barroth.png",
+
+    // Bazelgeuse
     "Bazelgeuse": "assets/monsters/bazelgeuse.png",
+    "Seething Bazelgeuse": "assets/monsters/bazelgeuse.png",
+
+    // Beotodus
     "Beotodus": "assets/monsters/beotodus.png",
+
+    // Brachydios
     "Brachydios": "assets/monsters/brachydios.png",
+    "Raging Brachydios": "assets/monsters/brachydios.png",
+
+    // Diablos
     "Diablos": "assets/monsters/diablos.png",
+    "Black Diablos": "assets/monsters/diablos.png",
+
+    // Glavenus
     "Glavenus": "assets/monsters/glavenus.png",
+    "Acidic Glavenus": "assets/monsters/glavenus.png",
+
+    // Great Girros & Great Jagras
     "Great Girros": "assets/monsters/great-girros.png",
     "Great Jagras": "assets/monsters/great-jagras.png",
+
+    // Kulu-Ya-Ku & Kushala Daora
     "Kulu-Ya-Ku": "assets/monsters/kulu-ya-ku.png",
     "Kushala Daora": "assets/monsters/kushala-daora.webp",
+
+    // Legiana
     "Legiana": "assets/monsters/legiana.png",
+    "Shrieking Legiana": "assets/monsters/legiana.png",
+
+    // Lunastra & Nargacuga
     "Lunastra": "assets/monsters/lunastra.png",
     "Nargacuga": "assets/monsters/nargacuga.png",
+
+    // Nergigante
     "Nergigante": "assets/monsters/nergigante.png",
+    "Ruiner Nergigante": "assets/monsters/nergigante.png",
+
+    // Paolumu
     "Paolumu": "assets/monsters/paolumu.png",
+    "Nightshade Paolumu": "assets/monsters/paolumu.png",
+
+    // Pukei-Pukei
     "Pukei-Pukei": "assets/monsters/pukei-pukei.png",
+    "Coral Pukei-Pukei": "assets/monsters/pukei-pukei.png",
+
+    // Rajang
     "Rajang": "assets/monsters/rajang.png",
+    "Furious Rajang": "assets/monsters/rajang.png",
+
+    // Rathalos
     "Rathalos": "assets/monsters/rathalos.png",
+    "Azure Rathalos": "assets/monsters/rathalos.png",
+    "Silver Rathalos": "assets/monsters/rathalos.png",
+
+    // Teostra
     "Teostra": "assets/monsters/teostra.png",
+
+    // Tigrex
     "Tigrex": "assets/monsters/tigrex.png",
+    "Brute Tigrex": "assets/monsters/tigrex.png",
+
+    // Tobi-Kadachi (Viper sudah memiliki file gambar terpisah)
     "Tobi-Kadachi": "assets/monsters/tobi-kadachi.png",
-    "Uragaan": "assets/monsters/uragaan.png",
-    "Vaal Hazak": "assets/monsters/vaal-hazak.png",
-    "Velkhana": "assets/monsters/velkhana.png",
     "Viper Tobi-Kadachi": "assets/monsters/viper-tobi-kadachi.png",
+
+    // Uragaan
+    "Uragaan": "assets/monsters/uragaan.png",
+
+    // Vaal Hazak
+    "Vaal Hazak": "assets/monsters/vaal-hazak.png",
+    "Blackveil Vaal Hazak": "assets/monsters/vaal-hazak.png",
+
+    // Velkhana
+    "Velkhana": "assets/monsters/velkhana.png",
+
+    // Yian Garuga
     "Yian Garuga": "assets/monsters/yian-garuga.png",
-    "Zinogre": "assets/monsters/zinogre.png"
+    "Scarred Yian Garuga": "assets/monsters/yian-garuga.png",
+
+    // Zinogre
+    "Zinogre": "assets/monsters/zinogre.png",
+    "Stygian Zinogre": "assets/monsters/zinogre.png"
 };
 
 // SVG Emblem Fallback jika monster MHW:I belum memiliki file PNG di folder assets/monsters/
@@ -45,9 +112,19 @@ window.MONSTER_PLACEHOLDER_SVG = "data:image/svg+xml;utf8," + encodeURIComponent
 
 window.getMonsterArtwork = function (monsterName) {
     if (!monsterName) return window.MONSTER_PLACEHOLDER_SVG;
+
     if (window.monsterArtwork[monsterName]) {
         return window.monsterArtwork[monsterName];
     }
+
+    // Fallback otomatis berdasarkan akhiran nama monster dasar
+    const baseMatch = Object.keys(window.monsterArtwork).find((baseName) =>
+        monsterName.toLowerCase().endsWith(" " + baseName.toLowerCase())
+    );
+    if (baseMatch) {
+        return window.monsterArtwork[baseMatch];
+    }
+
     const slug = monsterName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     return `assets/monsters/${slug}.png`;
 };

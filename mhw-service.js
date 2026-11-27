@@ -4,7 +4,7 @@
  */
 (function () {
     const BASE_URL = "https://mhw-db.com";
-    const CACHE_KEY = "mhwi_kompendium_data_v1";
+    const CACHE_KEY = "mhwi_kompendium_data_v2";
 
     const ELEMENT_TYPES = new Set(["fire", "water", "thunder", "ice", "dragon"]);
     const STATUS_TYPES = new Set(["poison", "sleep", "paralysis", "blast", "stun"]);
@@ -31,6 +31,26 @@
         "Leshen": ["geralt"],
         "Ancient Leshen": ["ciri"]
     };
+
+    /**
+     * Memilih satu gambar armor sebagai gambar cadangan monster
+     * (dipakai jika file gambar monster lokal tidak tersedia).
+     * Prioritas: set yang namanya cocok dengan monster, lalu rank High/Master, dan piece Head/Chest.
+     */
+    function pickArmorImage(sets) {
+        const rankOrder = { high: 0, master: 1, low: 2 };
+        const typeOrder = { Head: 0, Chest: 1 };
+        const ordered = [...sets].sort(
+            (a, b) => (rankOrder[a.rank] ?? 3) - (rankOrder[b.rank] ?? 3)
+        );
+        for (const set of ordered) {
+            const withImage = set.pieces.filter((p) => p.image);
+            if (!withImage.length) continue;
+            withImage.sort((a, b) => (typeOrder[a.type] ?? 2) - (typeOrder[b.type] ?? 2));
+            return withImage[0].image;
+        }
+        return null;
+    }
 
     function capitalize(str) {
         if (!str) return "";
@@ -184,6 +204,7 @@
                     id: piece.id,
                     name: piece.name,
                     type: capitalize(piece.type || "piece"),
+                    image: piece.assets?.imageMale || piece.assets?.imageFemale || null,
                     defense: piece.defense?.base || 0,
                     maxDefense: piece.defense?.max || 0,
                     resistances: piece.resistances || { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 },
@@ -241,6 +262,16 @@
                     })
                     .map(({ _requiredItemIds, ...cleanSet }) => cleanSet);
 
+                // Gambar cadangan: utamakan set yang namanya benar-benar cocok dengan monster
+                const nameMatchedSets = normalizedArmorSets.filter((set) => {
+                    const setNameLower = set.name.toLowerCase();
+                    return (
+                        setNameLower.includes(monsterNameLower) ||
+                        specialPrefixes.some((p) => setNameLower.startsWith(p))
+                    );
+                });
+                const armorImage = pickArmorImage(nameMatchedSets.length ? nameMatchedSets : matchingSets);
+
                 const armorSets = {
                     low: matchingSets.filter((s) => s.rank === "low"),
                     high: matchingSets.filter((s) => s.rank === "high"),
@@ -262,6 +293,7 @@
                     })),
                     drops,
                     armorSets,
+                    armorImage,
                     availableRanks: {
                         low: drops.low.length > 0 || armorSets.low.length > 0,
                         high: drops.high.length > 0 || armorSets.high.length > 0,

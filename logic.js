@@ -151,13 +151,17 @@
             `;
 
             const imgEl = card.querySelector("img");
-            imgEl.addEventListener(
-                "error",
-                () => {
-                    imgEl.src = window.MONSTER_PLACEHOLDER_SVG;
-                },
-                { once: true }
-            );
+            let triedArmor = false;
+            imgEl.addEventListener("error", () => {
+                // 1) gambar monster lokal tidak ada -> coba gambar armor dari mhw-db
+                if (!triedArmor && m.armorImage) {
+                    triedArmor = true;
+                    imgEl.src = m.armorImage;
+                    return;
+                }
+                // 2) armor juga tidak ada -> placeholder
+                imgEl.src = window.MONSTER_PLACEHOLDER_SVG;
+            });
 
             card.addEventListener("click", () => openModal(m));
             card.addEventListener("keydown", (event) => {
@@ -368,7 +372,13 @@
         const modalImage = document.getElementById("modalImage");
         modalImage.src = window.getMonsterArtwork(monster.name);
         modalImage.alt = monster.name;
+        let modalTriedArmor = false;
         modalImage.onerror = () => {
+            if (!modalTriedArmor && monster.armorImage) {
+                modalTriedArmor = true;
+                modalImage.src = monster.armorImage;
+                return;
+            }
             modalImage.src = window.MONSTER_PLACEHOLDER_SVG;
         };
 

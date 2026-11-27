@@ -96,6 +96,26 @@ window.monsterArtwork = {
     // Zinogre
     "Zinogre": "assets/monsters/zinogre.png",
     "Stygian Zinogre": "assets/monsters/zinogre.png"
+
+        // Monster tambahan
+    "Behemoth": "assets/monsters/behemoth.png",
+    "Deviljho": "assets/monsters/deviljho.png",
+    "Dodogama": "assets/monsters/dodogama.png",
+    "Jyuratodus": "assets/monsters/jyuratodus.png",
+    "Kirin": "assets/monsters/kirin.png",
+    "Kulve Taroth": "assets/monsters/kulve-taroth.png",
+    "Lavasioth": "assets/monsters/lavasioth.png",
+    "Leshen": "assets/monsters/leshen.png",
+    "Ancient Leshen": "assets/monsters/leshen.png",
+    "Namielle": "assets/monsters/namielle.png",
+    "Odogaron": "assets/monsters/odogaron.png",
+    "Rathian": "assets/monsters/rathian.png",
+    "Pink Rathian": "assets/monsters/rathian.png",
+    "Radobaan": "assets/monsters/radobaan.png",
+    "Safi'jiiva": "assets/monsters/safi-jiiva.png",
+    "Tzitzi-Ya-Ku": "assets/monsters/tzitzi-ya-ku.png",
+    "Xeno'jiiva": "assets/monsters/xeno-jiiva.png",
+    "Zorah Magdaros": "assets/monsters/zorah-magdaros.png"
 };
 
 // SVG Emblem Fallback jika monster MHW:I belum memiliki file PNG di folder assets/monsters/

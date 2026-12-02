@@ -502,8 +502,9 @@
         state.current = m;
         state.openSetId = null;
         state.dropMethod = "all";
-        // Rank default: rank pertama yang punya data (LR -> HR -> MR), urut progres game
-        state.rank = RANKS.find((r) => m.rankInfo[r].available) || "low";
+        // Rank default: rank yang diminta (mis. dari Roadmap/Planner) bila tersedia,
+        // selain itu rank pertama yang punya data (LR -> HR -> MR), urut progres game
+        state.rank = opts.rank && m.rankInfo[opts.rank].available ? opts.rank : RANKS.find((r) => m.rankInfo[r].available) || "low";
         state.view = m.armorSets[state.rank].length ? "armor" : m.drops[state.rank].length ? "drops" : "armor";
 
         renderOverview(m);
@@ -527,7 +528,8 @@
 
     modal.addEventListener("close", () => {
         state.current = null;
-        history.replaceState(null, "", location.pathname + location.search);
+        const page = (window.KYP && window.KYP.currentPage) || "guide";
+        history.replaceState(null, "", `${location.pathname}${location.search}#${page}`);
     });
 
     /* ------------------------------------------------------------------ */
@@ -545,6 +547,10 @@
         try {
             const payload = await window.MHWService.fetchAllData(forceRefresh);
             state.monsters = payload.monsters;
+            // Bagikan data ke fitur Hunt Planner & Progress Roadmap (planner.js)
+            document.dispatchEvent(
+                new CustomEvent("kyp:data", { detail: { monsters: payload.monsters, armorSets: payload.allArmorSets || [] } })
+            );
             $("heroMonsterCount").textContent = state.monsters.length;
             populateSpeciesFilter();
 
@@ -584,6 +590,13 @@
     $("emptyResetBtn").addEventListener("click", resetFilters);
 
     $("closeBtn").addEventListener("click", closeModal);
+    $("planHuntBtn").addEventListener("click", () => {
+        if (!state.current || !window.KYP.openPlannerFor) return;
+        const name = state.current.name;
+        const rank = state.rank;
+        closeModal();
+        window.KYP.openPlannerFor(name, rank);
+    });
     $("prevMonsterBtn").addEventListener("click", () => step(-1));
     $("nextMonsterBtn").addEventListener("click", () => step(1));
     modal.addEventListener("click", (e) => {
@@ -638,6 +651,9 @@
 
     $("refreshApiBtn").addEventListener("click", () => loadKompendium(true));
     $("retryBtn").addEventListener("click", () => loadKompendium(true));
+
+    window.KYP = window.KYP || {};
+    window.KYP.openMonster = (m, opts) => openModal(m, opts || {});
 
     loadKompendium(false);
 })();

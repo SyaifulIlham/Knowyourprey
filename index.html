@@ -28,7 +28,10 @@
                 <p class="eyebrow mb-3">Monster Hunter: World &amp; Iceborne &middot; Field Guide</p>
                 <h1 class="text-4xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl">Know your<br><span class="text-amber-400">prey.</span></h1>
                 <p class="mt-5 max-w-xl text-sm leading-6 text-zinc-200 sm:text-base">Pick a monster to see its weaknesses, forgeable armor sets, and material drops &mdash; neatly grouped by Low, High, and Master Rank.</p>
-                <a href="#field-guide" class="btn-primary mt-7">Browse monsters <span aria-hidden="true">&rarr;</span></a>
+                <div class="mt-7 flex flex-wrap gap-3">
+                    <button type="button" data-page="guide" class="btn-primary">Browse monsters <span aria-hidden="true">&rarr;</span></button>
+                    <button type="button" data-page="planner" class="btn-outline">Plan my next hunt</button>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-5 text-xs font-bold uppercase tracking-wider text-zinc-300">
                 <span><span id="heroMonsterCount" class="text-amber-300">--</span> large monsters</span>
@@ -39,6 +42,19 @@
             </div>
         </div>
     </header>
+
+    <!-- ================= APP NAV ================= -->
+    <nav class="app-nav mb-6" aria-label="Main sections">
+        <button type="button" data-page="guide" class="app-tab is-active">
+            <span class="app-tab-title">Field Guide</span><span class="app-tab-sub">Browse all monsters</span>
+        </button>
+        <button type="button" data-page="planner" class="app-tab">
+            <span class="app-tab-title">Hunt Planner</span><span class="app-tab-sub">Personal recommendation</span>
+        </button>
+        <button type="button" data-page="roadmap" class="app-tab">
+            <span class="app-tab-title">Progress Roadmap</span><span class="app-tab-sub">Early &rarr; endgame guide</span>
+        </button>
+    </nav>
 
     <main id="field-guide">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -121,11 +137,116 @@
             <button type="button" id="emptyResetBtn" class="btn-ghost mt-4">Reset filters</button>
         </div>
 
-        <footer class="mt-10 border-t border-zinc-800 pt-5 text-xs leading-relaxed text-zinc-500">
-            Data from <a class="text-amber-300 hover:underline" href="https://docs.mhw-db.com" target="_blank" rel="noopener">mhw-db.com</a>.
-            Note: mhw-db only records drop rates for some monsters (Low &amp; High Rank), and Master Rank armor has no preview images.
-        </footer>
     </main>
+
+    <!-- ================= HUNT PLANNER ================= -->
+    <section id="planner-page" class="hidden" aria-labelledby="plannerTitle">
+        <div class="mb-4">
+            <p class="section-label mb-1">Personal recommendation</p>
+            <h2 id="plannerTitle" class="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">Hunt Planner</h2>
+            <p class="mt-1 max-w-2xl text-sm text-zinc-400">Tell us where you are and what you want to hunt. We'll check whether you're ready and suggest armor, weapon element, preparation, and what to hunt next.</p>
+        </div>
+
+        <form id="plannerForm" class="planner-form" novalidate>
+            <div class="planner-step">
+                <span class="step-no">1</span>
+                <div class="min-w-0 flex-1">
+                    <p class="step-title">Which rank are you playing?</p>
+                    <div id="plRank" class="seg" role="radiogroup" aria-label="Quest rank">
+                        <button type="button" role="radio" data-pl-rank="low"><span class="dot bg-emerald-400"></span>Low Rank</button>
+                        <button type="button" role="radio" data-pl-rank="high" class="is-active"><span class="dot bg-amber-400"></span>High Rank</button>
+                        <button type="button" role="radio" data-pl-rank="master"><span class="dot bg-rose-400"></span>Master Rank</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="planner-step">
+                <span class="step-no">2</span>
+                <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label id="plLevelLabel" for="plLevel" class="step-title block">Hunter Rank (HR)</label>
+                        <input id="plLevel" type="number" min="1" max="999" inputmode="numeric" class="hunt-input w-full px-3 text-sm" placeholder="e.g. 20">
+                    </div>
+                    <div>
+                        <label for="plTarget" class="step-title block">Monster you want to hunt</label>
+                        <select id="plTarget" class="hunt-select w-full px-3 text-sm"><option value="">Loading...</option></select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="planner-step">
+                <span class="step-no">3</span>
+                <div class="min-w-0 flex-1">
+                    <p class="step-title">Your current equipment</p>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="sm:col-span-2">
+                            <label for="plArmor" class="mb-1 block text-xs font-bold text-zinc-400">Armor set</label>
+                            <select id="plArmor" class="hunt-select w-full px-3 text-sm"></select>
+                        </div>
+                        <div>
+                            <label for="plDefense" class="mb-1 block text-xs font-bold text-zinc-400">or total defense</label>
+                            <input id="plDefense" type="number" min="0" inputmode="numeric" class="hunt-input w-full px-3 text-sm" placeholder="from equipment screen">
+                        </div>
+                        <div>
+                            <label for="plWeapon" class="mb-1 block text-xs font-bold text-zinc-400">Weapon type</label>
+                            <select id="plWeapon" class="hunt-select w-full px-3 text-sm"></select>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-1">
+                            <label for="plElement" class="mb-1 block text-xs font-bold text-zinc-400">Weapon element / status</label>
+                            <select id="plElement" class="hunt-select w-full px-3 text-sm">
+                                <option value="none">None (raw)</option>
+                                <option value="fire">Fire</option><option value="water">Water</option><option value="thunder">Thunder</option>
+                                <option value="ice">Ice</option><option value="dragon">Dragon</option>
+                                <option value="poison">Poison</option><option value="paralysis">Paralysis</option>
+                                <option value="sleep">Sleep</option><option value="blast">Blast</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-[11px] text-zinc-500">Wearing mixed pieces? Leave the armor set empty and type the total defense shown in your equipment screen.</p>
+                </div>
+            </div>
+
+            <ul id="plErrors" class="hidden mb-3 list-disc space-y-0.5 border border-rose-800/70 bg-rose-950/30 py-2 pl-8 pr-3 text-sm text-rose-200"></ul>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn-primary">Get recommendation <span aria-hidden="true">&rarr;</span></button>
+                <button type="button" id="plReset" class="btn-ghost">Clear</button>
+                <span class="text-[11px] text-zinc-500">Your inputs are remembered on this device.</span>
+            </div>
+        </form>
+
+        <div id="plResult" class="planner-result hidden" aria-live="polite"></div>
+    </section>
+
+    <!-- ================= PROGRESS ROADMAP ================= -->
+    <section id="roadmap-page" class="hidden" aria-labelledby="roadmapTitle">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <p class="section-label mb-1">No input needed</p>
+                <h2 id="roadmapTitle" class="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">Progress Roadmap</h2>
+                <p class="mt-1 max-w-2xl text-sm text-zinc-400">The recommended hunting order and armor goals from early game to endgame. Click any monster to open its details.</p>
+            </div>
+        </div>
+
+        <div class="filter-bar mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div id="rmRank" class="seg" role="tablist" aria-label="Rank">
+                <button type="button" data-rm-rank="low" class="is-active"><span class="dot bg-emerald-400"></span>Low Rank</button>
+                <button type="button" data-rm-rank="high"><span class="dot bg-amber-400"></span>High Rank</button>
+                <button type="button" data-rm-rank="master"><span class="dot bg-rose-400"></span>Master Rank</button>
+            </div>
+            <div class="w-40">
+                <label id="rmLevelLabel" for="rmLevel" class="mb-1 block text-xs font-bold text-zinc-400">Your HR (optional)</label>
+                <input id="rmLevel" type="number" min="1" inputmode="numeric" class="hunt-input w-full px-3 text-sm" placeholder="highlight stage">
+            </div>
+        </div>
+
+        <div id="rmStages" class="space-y-3"></div>
+    </section>
+
+    <footer class="mt-10 border-t border-zinc-800 pt-5 text-xs leading-relaxed text-zinc-500">
+        Data from <a class="text-amber-300 hover:underline" href="https://docs.mhw-db.com" target="_blank" rel="noopener">mhw-db.com</a>.
+        Note: mhw-db only records drop rates for some monsters (Low &amp; High Rank), and Master Rank armor has no preview images.
+        Progression levels (HR/MR) are approximate guides.
+    </footer>
 </div>
 
 <!-- ================= MONSTER DETAIL ================= -->
@@ -138,6 +259,7 @@
                 <h2 id="modalName" class="truncate text-xl font-black uppercase text-white sm:text-2xl">Monster</h2>
             </div>
             <div class="flex items-center gap-2">
+                <button id="planHuntBtn" type="button" class="btn-ghost" title="Open this monster in the Hunt Planner"><span class="sm:hidden">Plan</span><span class="hidden sm:inline">Plan this hunt</span></button>
                 <button id="prevMonsterBtn" type="button" class="icon-btn" aria-label="Previous monster" title="Previous (&larr;)">&lsaquo;</button>
                 <button id="nextMonsterBtn" type="button" class="icon-btn" aria-label="Next monster" title="Next (&rarr;)">&rsaquo;</button>
                 <button id="closeBtn" type="button" class="icon-btn" aria-label="Close" title="Close (Esc)">&times;</button>
@@ -200,7 +322,9 @@
 </dialog>
 
 <script src="monster-artwork.js"></script>
+<script src="progression.js"></script>
 <script src="mhw-service.js"></script>
+<script src="planner.js"></script>
 <script src="logic.js"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
  */
 (function () {
     const BASE_URL = "https://mhw-db.com";
-    const CACHE_KEY = "mhwi_kompendium_data_v3"; // naikkan versi bila struktur data berubah
+    const CACHE_KEY = "mhwi_kompendium_data_v4"; // naikkan versi bila struktur data berubah
     const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
     const RANKS = ["low", "high", "master"];
 
@@ -341,11 +341,32 @@
 
         monsters.forEach((m, i) => (m.recordNo = i + 1));
 
+        // Daftar ringkas SEMUA armor set (termasuk set umum seperti Leather, Bone, Alloy)
+        // untuk dropdown "equipment saat ini" di Hunt Planner.
+        const ownerBySetId = new Map();
+        monsters.forEach((m) => RANKS.forEach((r) => m.armorSets[r].forEach((s) => ownerBySetId.set(s.id, m.name))));
+        const allArmorSets = armorSets
+            .filter((s) => RANKS.includes(s.rank) && s.pieces.length)
+            .map((s) => ({
+                id: s.id,
+                name: s.name,
+                rank: s.rank,
+                family: s.family,
+                variant: s.variant,
+                totalDefense: s.totalDefense,
+                totalResistances: s.totalResistances,
+                bonusName: s.bonus ? s.bonus.name : null,
+                owner: ownerBySetId.get(s.id) || null,
+                thumbs: s.pieces.map((p) => ({ type: p.type, image: p.imageMale || p.imageFemale || null }))
+            }))
+            .sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || a.name.localeCompare(b.name));
+
         return {
             source: "mhw-db.com",
             fetchedAt: new Date().toISOString(),
             totalMonsters: monsters.length,
-            monsters
+            monsters,
+            allArmorSets
         };
     }
 

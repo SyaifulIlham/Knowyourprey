@@ -3,393 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hunter's Kompendium - MHW: Iceborne Field Guide</title>
+    <title>Know Your Prey - MHW: Iceborne Field Guide</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        zinc: {
-                            900: '#18181b',
-                            950: '#09090b',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        :root {
-            color-scheme: dark;
-            --ember: #f59e0b;
-            --paper: #f5f0e6;
-            --muted: #aaa59a;
-        }
-        * { box-sizing: border-box; }
-        body {
-            min-height: 100vh;
-            background:
-                radial-gradient(ellipse at 50% -18%, rgba(120, 53, 15, 0.24), transparent 52%),
-                #10100f;
-            color: var(--paper);
-            font-family: "Trebuchet MS", system-ui, -apple-system, sans-serif;
-        }
-        .hero {
-            position: relative;
-            isolation: isolate;
-            overflow: hidden;
-            min-height: 360px;
-            border: 1px solid rgba(245, 158, 11, 0.28);
-            background: #171512;
-            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
-        }
-        .hero::before {
-            position: absolute;
-            z-index: -2;
-            inset: 0;
-            content: "";
-            background-image: url("assets/monsters/velkhana.png");
-            background-position: 78% 36%;
-            background-repeat: no-repeat;
-            background-size: auto 122%;
-            opacity: 0.6;
-            filter: saturate(0.88);
-        }
-        .hero::after {
-            position: absolute;
-            z-index: -1;
-            inset: 0;
-            content: "";
-            background:
-                linear-gradient(90deg, #12110f 1%, rgba(18, 17, 15, 0.95) 36%, rgba(18, 17, 15, 0.45) 72%, rgba(18, 17, 15, 0.2)),
-                linear-gradient(0deg, #12110f 0%, transparent 42%);
-        }
-        .eyebrow {
-            color: #fbbf24;
-            font-size: 0.7rem;
-            font-weight: 900;
-            letter-spacing: 0.24em;
-            text-transform: uppercase;
-        }
-        .section-label {
-            color: #fbbf24;
-            font-size: 0.68rem;
-            font-weight: 900;
-            letter-spacing: 0.18em;
-            text-transform: uppercase;
-        }
-        .hunt-input, .hunt-select {
-            min-height: 46px;
-            background: #11110f;
-            border: 1px solid #49453c;
-            color: var(--paper);
-        }
-        .hunt-input:focus, .hunt-select:focus {
-            border-color: var(--ember);
-            outline: 2px solid rgba(245, 158, 11, 0.2);
-        }
-        .monster-card {
-            position: relative;
-            min-width: 0;
-            overflow: hidden;
-            border: 1px solid #39362f;
-            background: linear-gradient(145deg, #25221d, #151513 70%);
-            cursor: pointer;
-            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-        }
-        .monster-card:hover, .monster-card:focus-visible {
-            transform: translateY(-5px);
-            border-color: #d97706;
-            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), 0 0 22px rgba(217, 119, 6, 0.12);
-            outline: none;
-        }
-        .monster-art {
-            position: relative;
-            display: grid;
-            height: 205px;
-            place-items: center;
-            overflow: hidden;
-            background:
-                radial-gradient(ellipse at 50% 73%, rgba(245, 158, 11, 0.2), transparent 52%),
-                linear-gradient(145deg, #342c20, #171715 70%);
-        }
-        .monster-art::after {
-            position: absolute;
-            inset: 30% 0 0;
-            content: "";
-            background: linear-gradient(0deg, rgba(20, 19, 17, 0.96), transparent);
-            pointer-events: none;
-        }
-        .monster-art img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            padding: 14px 16px 0;
-            filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55));
-            transition: transform 250ms ease;
-        }
-        .monster-card:hover .monster-art img { transform: scale(1.06); }
-        .monster-card-body { position: relative; z-index: 1; margin-top: -22px; }
-        .monster-number { color: #b7a88e; font-size: 0.65rem; letter-spacing: 0.14em; }
-        .monster-name { color: #fffaf0; text-shadow: 0 2px 8px #000; }
-        .element-tag {
-            border: 1px solid rgba(245, 158, 11, 0.35);
-            background: rgba(120, 53, 15, 0.2);
-            color: #fcd34d;
-        }
-        .empty-state {
-            border: 1px dashed #514b3e;
-            background: rgba(30, 28, 24, 0.75);
-        }
-        .rank-tab {
-            border: 1px solid #3f3b32;
-            background: #141311;
-            color: #a8a29e;
-            transition: all 150ms ease;
-        }
-        .rank-tab:hover {
-            border-color: #b45309;
-            color: #fef3c7;
-        }
-        .rank-tab.active-low {
-            border-color: #10b981;
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-        }
-        .rank-tab.active-high {
-            border-color: #f59e0b;
-            background: rgba(245, 158, 11, 0.18);
-            color: #fcd34d;
-        }
-        .rank-tab.active-master {
-            border-color: #f43f5e;
-            background: rgba(244, 63, 94, 0.18);
-            color: #fda4af;
-        }
-        .drop-table th, .drop-table td {
-            border-bottom: 1px solid #2c2923;
-            padding: 0.55rem 0.7rem;
-        }
-        .drop-table th {
-            background-color: #141311;
-            color: #a8a29e;
-            font-size: 0.72rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-        }
-        dialog::backdrop { background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px); }
-        dialog { background: #181715; border: 1px solid #63543b; color: white; }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #12110f; }
-        ::-webkit-scrollbar-thumb { background: #3f3a31; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #d97706; }
-        @media (max-width: 640px) {
-            .hero { min-height: 420px; }
-            .hero::before { background-position: 68% 28%; background-size: auto 90%; }
-            .hero::after { background: linear-gradient(0deg, #12110f 2%, rgba(18, 17, 15, 0.85) 48%, rgba(18, 17, 15, 0.2)); }
-            .monster-art { height: 185px; }
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="p-3 md:p-8">
 
-<div class="max-w-7xl mx-auto">
+<div class="mx-auto max-w-7xl">
+    <!-- ================= HERO ================= -->
     <header class="hero mb-8 rounded-sm">
-        <div class="relative z-10 flex min-h-[360px] flex-col justify-between p-6 sm:p-10 md:p-12">
+        <div class="relative z-10 flex min-h-[320px] flex-col justify-between p-6 sm:p-10 md:p-12">
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <a href="#" class="eyebrow no-underline">Hunter's Guild <span class="text-zinc-300">/ MHW: Iceborne Archive</span></a>
                 <div class="flex items-center gap-2">
                     <span id="apiStatusBadge" class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-black/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200">
-                        <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span> Connecting API...
+                        <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span> Connecting...
                     </span>
-                    <button id="refreshApiBtn" type="button" title="Perbarui data dari mhw-db.com" class="rounded-sm border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300 transition hover:border-amber-500 hover:text-amber-300">
-                        Sync API
+                    <button id="refreshApiBtn" type="button" title="Ambil ulang data terbaru dari mhw-db.com" class="btn-ghost">
+                        &#x21bb; Refresh data
                     </button>
                 </div>
             </div>
-            <div class="max-w-2xl py-10">
+            <div class="max-w-2xl py-8">
                 <p class="eyebrow mb-3">Monster Hunter: World &amp; Iceborne &middot; Field Guide</p>
                 <h1 class="text-4xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl">Know your<br><span class="text-amber-400">prey.</span></h1>
-                <p class="mt-5 max-w-xl text-sm leading-6 text-zinc-200 sm:text-base">Study weaknesses, ailments, forgeable armor sets, and exact material drop rates across Low Rank, High Rank, and Master Rank.</p>
-                <a href="#field-guide" class="mt-7 inline-flex items-center gap-3 border border-amber-400 bg-amber-500 px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-zinc-950 transition hover:bg-amber-300">
-                    Enter the field guide <span aria-hidden="true">&rarr;</span>
-                </a>
+                <p class="mt-5 max-w-xl text-sm leading-6 text-zinc-200 sm:text-base">Pick a monster to see its weaknesses, forgeable armor sets, and material drops &mdash; neatly grouped by Low, High, and Master Rank.</p>
+                <a href="#field-guide" class="btn-primary mt-7">Browse monsters <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div class="flex flex-wrap items-center gap-5 text-xs font-bold uppercase tracking-wider text-zinc-300">
                 <span><span id="heroMonsterCount" class="text-amber-300">--</span> large monsters</span>
                 <span class="h-1 w-1 rounded-full bg-amber-500"></span>
-                <span>Low &middot; High &middot; Master Rank</span>
+                <span class="flex items-center gap-1.5"><span class="rank-pill rank-low">LR</span><span class="rank-pill rank-high">HR</span><span class="rank-pill rank-master">MR</span></span>
                 <span class="h-1 w-1 rounded-full bg-amber-500"></span>
-                <span>Live mhw-db.com Data</span>
+                <span>Data: mhw-db.com</span>
             </div>
         </div>
     </header>
 
     <main id="field-guide">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="section-label mb-1">Guild records</p>
                 <h2 class="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">Monster Field Guide</h2>
             </div>
-            <p class="text-sm text-zinc-400"><span id="resultCount" class="font-bold text-amber-300">0</span> creatures in the archive</p>
+            <p class="text-sm text-zinc-400" aria-live="polite">Showing <span id="resultCount" class="font-bold text-amber-300">0</span> of <span id="totalCount">0</span> monsters</p>
         </div>
 
-        <div class="mb-7 grid grid-cols-1 gap-3 border border-zinc-700/80 bg-zinc-900/80 p-4 md:grid-cols-4">
-            <div class="md:col-span-2">
-                <label for="searchInput" class="section-label mb-2 block">Search Monster or Material Drop</label>
-                <input type="search" id="searchInput" class="hunt-input w-full px-3 text-sm" placeholder="e.g. Velkhana, Rathalos Mantle, Immortal Reactor..." autocomplete="off">
+        <!-- ================= FILTER BAR ================= -->
+        <section class="filter-bar mb-6" aria-label="Search and filters">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                <div class="md:col-span-5">
+                    <label for="searchInput" class="section-label mb-2 block">Search</label>
+                    <div class="relative">
+                        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden="true">&#x2315;</span>
+                        <input type="search" id="searchInput" class="hunt-input w-full pl-9 pr-3 text-sm" placeholder="Monster, material, armor set, or habitat..." autocomplete="off">
+                    </div>
+                </div>
+                <div class="md:col-span-3">
+                    <label for="classFilter" class="section-label mb-2 block">Species</label>
+                    <select id="classFilter" class="hunt-select w-full px-3 text-sm">
+                        <option value="all">All species</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label for="elementFilter" class="section-label mb-2 block">Weak to</label>
+                    <select id="elementFilter" class="hunt-select w-full px-3 text-sm">
+                        <option value="all">Any element</option>
+                        <option value="fire">Fire</option>
+                        <option value="water">Water</option>
+                        <option value="thunder">Thunder</option>
+                        <option value="ice">Ice</option>
+                        <option value="dragon">Dragon</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label for="sortSelect" class="section-label mb-2 block">Sort by</label>
+                    <select id="sortSelect" class="hunt-select w-full px-3 text-sm">
+                        <option value="name">Name (A&ndash;Z)</option>
+                        <option value="species">Species</option>
+                        <option value="armor">Most armor sets</option>
+                    </select>
+                </div>
             </div>
-            <div>
-                <label for="classFilter" class="section-label mb-2 block">Species</label>
-                <select id="classFilter" class="hunt-select w-full px-3 text-sm">
-                    <option value="all">All species</option>
-                </select>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-3">
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by rank">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Available in:</span>
+                    <button type="button" class="chip is-active" data-rank-filter="all">All ranks</button>
+                    <button type="button" class="chip" data-rank-filter="low"><span class="dot bg-emerald-400"></span>Low Rank</button>
+                    <button type="button" class="chip" data-rank-filter="high"><span class="dot bg-amber-400"></span>High Rank</button>
+                    <button type="button" class="chip" data-rank-filter="master"><span class="dot bg-rose-400"></span>Master Rank</button>
+                </div>
+                <button type="button" id="resetFiltersBtn" class="hidden text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-amber-200">&times; Reset filters</button>
             </div>
-            <div>
-                <label for="elementFilter" class="section-label mb-2 block">Top Elemental Weakness</label>
-                <select id="elementFilter" class="hunt-select w-full px-3 text-sm">
-                    <option value="all">All elements</option>
-                    <option value="Fire">Fire</option>
-                    <option value="Water">Water</option>
-                    <option value="Thunder">Thunder</option>
-                    <option value="Ice">Ice</option>
-                    <option value="Dragon">Dragon</option>
-                </select>
-            </div>
+        </section>
+
+        <!-- Loading skeleton -->
+        <div id="loadingState" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Loading monsters">
+            <!-- skeleton cards via JS -->
         </div>
 
-        <!-- Loading State -->
-        <div id="loadingState" class="border border-zinc-800 bg-zinc-900/60 px-6 py-16 text-center">
-            <div class="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-zinc-700 border-t-amber-400"></div>
-            <p class="text-lg font-black uppercase tracking-wider text-amber-300">Fetching Guild Records...</p>
-            <p class="mt-1 text-sm text-zinc-400">Loading Monster Hunter: World &amp; Iceborne monsters, drop rates, and armor sets from mhw-db.com</p>
-        </div>
-
-        <!-- Error State -->
+        <!-- Error -->
         <div id="errorState" class="hidden border border-rose-800/70 bg-rose-950/30 px-6 py-12 text-center">
-            <p class="text-lg font-black uppercase text-rose-300">Failed to reach Guild Archive</p>
+            <p class="text-lg font-black uppercase text-rose-300">Failed to reach the Guild Archive</p>
             <p id="errorMessage" class="mt-2 text-sm text-zinc-300">Unable to load data from mhw-db.com.</p>
-            <button id="retryBtn" type="button" class="mt-4 border border-amber-400 bg-amber-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-300">
-                Retry Connection
-            </button>
+            <p class="mt-1 text-xs text-zinc-500">Check your internet connection, then try again.</p>
+            <button id="retryBtn" type="button" class="btn-primary mt-5">Try again</button>
         </div>
 
-        <!-- Monster Grid -->
-        <div id="monsterGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-live="polite">
-            <!-- Rendered by JS -->
-        </div>
+        <!-- Grid -->
+        <div id="monsterGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
 
-        <!-- Empty Search State -->
-        <div id="emptyState" class="empty-state hidden mt-4 px-5 py-12 text-center">
+        <!-- Empty -->
+        <div id="emptyState" class="empty-state mt-4 hidden px-5 py-12 text-center">
             <p class="text-xl font-black uppercase text-white">No tracks found</p>
-            <p class="mt-2 text-sm text-zinc-400">Try another monster name, material drop, species, or elemental weakness.</p>
+            <p class="mt-2 text-sm text-zinc-400">Try another name or material, or reset the filters.</p>
+            <button type="button" id="emptyResetBtn" class="btn-ghost mt-4">Reset filters</button>
         </div>
+
+        <footer class="mt-10 border-t border-zinc-800 pt-5 text-xs leading-relaxed text-zinc-500">
+            Data from <a class="text-amber-300 hover:underline" href="https://docs.mhw-db.com" target="_blank" rel="noopener">mhw-db.com</a>.
+            Note: mhw-db only records drop rates for some monsters (Low &amp; High Rank), and Master Rank armor has no preview images.
+        </footer>
     </main>
 </div>
 
-<!-- Monster Dossier Modal -->
-<dialog id="monsterModal" class="m-auto w-[calc(100%-1.5rem)] max-w-6xl max-h-[90vh] overflow-y-auto p-0 shadow-2xl">
-    <div class="grid lg:grid-cols-[minmax(250px,0.72fr)_1.28fr]">
-        <!-- Left Artwork & Quick Info Column -->
-        <div class="relative flex flex-col justify-between border-b border-zinc-800 bg-gradient-to-br from-amber-950/70 via-zinc-950 to-zinc-950 p-6 lg:border-b-0 lg:border-r">
-            <div>
-                <span id="modalSpeciesBadge" class="inline-block rounded-sm border border-amber-500/30 bg-black/50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">Species</span>
-                <div class="relative my-4 flex min-h-[220px] items-center justify-center">
-                    <img id="modalImage" src="" alt="" class="relative z-10 max-h-[280px] w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.7)]">
-                    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_75%,rgba(245,158,11,0.22),transparent_65%)]"></div>
-                </div>
+<!-- ================= MONSTER DETAIL ================= -->
+<dialog id="monsterModal" aria-labelledby="modalName">
+    <div class="modal-shell">
+        <!-- Sticky top bar -->
+        <div class="modal-topbar">
+            <div class="min-w-0">
+                <p class="section-label">Target dossier</p>
+                <h2 id="modalName" class="truncate text-xl font-black uppercase text-white sm:text-2xl">Monster</h2>
             </div>
-
-            <div class="space-y-4 border-t border-zinc-800/90 pt-4">
-                <div>
-                    <p class="section-label mb-1.5">Known Habitats</p>
-                    <div id="modalLocations" class="flex flex-wrap gap-1.5 text-xs">
-                        <!-- Habitat badges -->
-                    </div>
-                </div>
-
-                <div>
-                    <p class="section-label mb-1.5">Ailments Inflicted</p>
-                    <div id="modalAilments" class="space-y-1.5 text-xs">
-                        <!-- Ailments list -->
-                    </div>
-                </div>
+            <div class="flex items-center gap-2">
+                <button id="prevMonsterBtn" type="button" class="icon-btn" aria-label="Previous monster" title="Previous (&larr;)">&lsaquo;</button>
+                <button id="nextMonsterBtn" type="button" class="icon-btn" aria-label="Next monster" title="Next (&rarr;)">&rsaquo;</button>
+                <button id="closeBtn" type="button" class="icon-btn" aria-label="Close" title="Close (Esc)">&times;</button>
             </div>
         </div>
 
-        <!-- Right Dossier Column -->
-        <div class="p-5 sm:p-7">
-            <div class="mb-5 flex items-start justify-between border-b border-zinc-800 pb-4">
-                <div>
-                    <p class="section-label mb-1">Target Dossier &middot; MHW: Iceborne</p>
-                    <h2 id="modalName" class="text-2xl font-black uppercase text-zinc-100 sm:text-3xl">Monster Name</h2>
-                    <p id="modalEcology" class="mt-2 text-sm leading-relaxed text-zinc-300">Ecology description</p>
+        <div class="modal-body">
+            <!-- ===== Left: overview ===== -->
+            <aside class="modal-aside">
+                <div class="modal-art">
+                    <span id="modalSpeciesBadge" class="species-badge">Species</span>
+                    <img id="modalImage" src="" alt="">
+                    <p id="modalArtNote" class="art-note hidden"></p>
                 </div>
-                <button id="closeBtn" aria-label="Close monster details" class="ml-4 rounded border border-zinc-700 px-3 py-1 text-xl font-bold text-zinc-400 hover:border-amber-500 hover:text-white">&times;</button>
-            </div>
 
-            <!-- Weaknesses Section -->
-            <div class="mb-6 grid gap-4 sm:grid-cols-2">
-                <div class="rounded border border-zinc-800 bg-zinc-900/60 p-3.5">
-                    <h3 class="section-label mb-2.5">Elemental Weaknesses</h3>
+                <p id="modalEcology" class="text-sm leading-relaxed text-zinc-300"></p>
+
+                <div>
+                    <h3 class="section-label mb-2">Elemental weakness</h3>
                     <div id="modalElementWeaknesses" class="space-y-1.5 text-xs"></div>
                 </div>
-                <div class="rounded border border-zinc-800 bg-zinc-900/60 p-3.5">
-                    <h3 class="section-label mb-2.5">Status Effectiveness</h3>
-                    <div id="modalStatusWeaknesses" class="space-y-1.5 text-xs"></div>
-                </div>
-            </div>
-
-            <!-- Rank Tabs (Low / High / Master) -->
-            <div class="mb-4 border-t border-zinc-800 pt-5">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="section-label">Quest Rank Data (Drops &amp; Armor Sets)</h3>
-                    <div id="rankTabs" class="flex flex-wrap gap-2">
-                        <button type="button" data-rank="low" class="rank-tab rounded-sm px-3 py-1.5 text-xs font-black uppercase tracking-wider">Low Rank</button>
-                        <button type="button" data-rank="high" class="rank-tab rounded-sm px-3 py-1.5 text-xs font-black uppercase tracking-wider">High Rank</button>
-                        <button type="button" data-rank="master" class="rank-tab rounded-sm px-3 py-1.5 text-xs font-black uppercase tracking-wider">Master Rank</button>
-                    </div>
-                </div>
-
-                <!-- Material Drops Table -->
-                <div class="mb-6">
-                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <h4 class="text-xs font-black uppercase tracking-wider text-zinc-300">
-                            Material Drops &amp; Drop Rates (<span id="activeRankLabel" class="text-amber-400">Master Rank</span>)
-                        </h4>
-                        <select id="dropMethodFilter" class="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-200">
-                            <option value="all">All Methods</option>
-                        </select>
-                    </div>
-                    <div class="max-h-72 overflow-y-auto rounded border border-zinc-800">
-                        <table class="w-full drop-table text-left text-xs sm:text-sm">
-                            <thead class="sticky top-0 z-10">
-                                <tr>
-                                    <th>Material</th>
-                                    <th>Method</th>
-                                    <th class="text-center">Qty</th>
-                                    <th class="text-right">Drop Rate</th>
-                                </tr>
-                            </thead>
-                            <tbody id="dropsTableBody">
-                                <!-- Rendered by JS -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Related Armor Sets -->
                 <div>
-                    <h4 class="mb-2.5 text-xs font-black uppercase tracking-wider text-zinc-300">
-                        Forgeable Armor Sets (<span id="activeArmorRankLabel" class="text-amber-400">Master Rank</span>)
-                    </h4>
-                    <div id="armorSetsContainer" class="space-y-3">
-                        <!-- Rendered by JS -->
+                    <h3 class="section-label mb-2">Status effectiveness</h3>
+                    <div id="modalStatusWeaknesses" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                </div>
+                <div>
+                    <h3 class="section-label mb-2">Habitats</h3>
+                    <div id="modalLocations" class="flex flex-wrap gap-1.5 text-xs"></div>
+                </div>
+                <div>
+                    <h3 class="section-label mb-2">Ailments inflicted</h3>
+                    <div id="modalAilments" class="space-y-1.5 text-xs"></div>
+                </div>
+            </aside>
+
+            <!-- ===== Right: data per rank ===== -->
+            <section class="modal-main">
+                <div class="rank-header">
+                    <p class="section-label mb-2">1 &middot; Choose a quest rank</p>
+                    <div id="rankTabs" class="rank-switch" role="tablist" aria-label="Quest rank">
+                        <!-- rendered by JS -->
                     </div>
                 </div>
-            </div>
+
+                <div class="mt-5">
+                    <p class="section-label mb-2">2 &middot; What do you want to see?</p>
+                    <div id="viewTabs" class="view-tabs" role="tablist" aria-label="Data type">
+                        <button type="button" role="tab" data-view="armor" class="view-tab">Armor sets <span class="count" data-count="armor">0</span></button>
+                        <button type="button" role="tab" data-view="drops" class="view-tab">Material drops <span class="count" data-count="drops">0</span></button>
+                        <button type="button" role="tab" data-view="forge" class="view-tab">Forge materials <span class="count" data-count="forge">0</span></button>
+                    </div>
+                </div>
+
+                <div id="viewPanel" class="mt-4" role="tabpanel">
+                    <!-- rendered by JS -->
+                </div>
+            </section>
         </div>
     </div>
 </dialog>

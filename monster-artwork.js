@@ -1,150 +1,114 @@
-// Pemetaan aset gambar lokal monster Monster Hunter: World & Iceborne
-// Mencakup monster dasar serta seluruh Subspecies dan Variant yang memakai gambar versi dasarnya
-window.monsterArtwork = {
-    // Anjanath
-    "Anjanath": "assets/monsters/anjanath.png",
-    "Fulgur Anjanath": "assets/monsters/anjanath.png",
+// Pemetaan aset gambar lokal monster Monster Hunter: World & Iceborne.
+//
+// ATURAN PENTING:
+// - Kartu & detail monster HANYA memakai gambar monster. Gambar armor tidak lagi dipakai
+//   sebagai pengganti (itulah penyebab gambar armor "menimpa" kartu monster sebelumnya).
+// - Jika file belum ada, tampil placeholder bergaya emblem berisi inisial monster.
+// - Untuk menambah gambar: simpan file di assets/monsters/ dengan nama slug,
+//   mis. "Kulve Taroth" -> assets/monsters/kulve-taroth.png, otomatis terpakai.
+//
+// Monster dari mhw-db.com yang BELUM punya file gambar (tambahkan bila ada):
+//   jyuratodus, behemoth, deviljho, dodogama, kirin, kulve-taroth, lavasioth,
+//   odogaron, radobaan, rathian, tzitzi-ya-ku, xeno-jiiva, zorah-magdaros,
+//   leshen, safi-jiiva, namielle
+(function () {
+    // Varian/subspecies yang (sementara) meminjam gambar bentuk dasarnya
+    const SHARED_ART = {
+        "Azure Rathalos": "Rathalos",
+        "Silver Rathalos": "Rathalos",
+        "Pink Rathian": "Rathian",
+        "Gold Rathian": "Rathian",
+        "Black Diablos": "Diablos",
+        "Stygian Zinogre": "Zinogre",
+        "Ancient Leshen": "Leshen",
+        "Fulgur Anjanath": "Anjanath",
+        "Frostfang Barioth": "Barioth",
+        "Seething Bazelgeuse": "Bazelgeuse",
+        "Raging Brachydios": "Brachydios",
+        "Acidic Glavenus": "Glavenus",
+        "Shrieking Legiana": "Legiana",
+        "Ruiner Nergigante": "Nergigante",
+        "Nightshade Paolumu": "Paolumu",
+        "Coral Pukei-Pukei": "Pukei-Pukei",
+        "Furious Rajang": "Rajang",
+        "Brute Tigrex": "Tigrex",
+        "Blackveil Vaal Hazak": "Vaal Hazak",
+        "Scarred Yian Garuga": "Yian Garuga",
+        "Savage Deviljho": "Deviljho",
+        "Ebony Odogaron": "Odogaron"
+    };
 
-    // Barioth
-    "Barioth": "assets/monsters/barioth.png",
-    "Frostfang Barioth": "assets/monsters/barioth.png",
+    // Nama file yang tidak mengikuti pola slug standar
+    const FILE_OVERRIDES = {
+        "Kushala Daora": "assets/monsters/kushala-daora.webp"
+    };
 
-    // Barroth
-    "Barroth": "assets/monsters/barroth.png",
-
-    // Bazelgeuse
-    "Bazelgeuse": "assets/monsters/bazelgeuse.png",
-    "Seething Bazelgeuse": "assets/monsters/bazelgeuse.png",
-
-    // Beotodus
-    "Beotodus": "assets/monsters/beotodus.png",
-
-    // Brachydios
-    "Brachydios": "assets/monsters/brachydios.png",
-    "Raging Brachydios": "assets/monsters/brachydios.png",
-
-    // Diablos
-    "Diablos": "assets/monsters/diablos.png",
-    "Black Diablos": "assets/monsters/diablos.png",
-
-    // Glavenus
-    "Glavenus": "assets/monsters/glavenus.png",
-    "Acidic Glavenus": "assets/monsters/glavenus.png",
-
-    // Great Girros & Great Jagras
-    "Great Girros": "assets/monsters/great-girros.png",
-    "Great Jagras": "assets/monsters/great-jagras.png",
-
-    // Kulu-Ya-Ku & Kushala Daora
-    "Kulu-Ya-Ku": "assets/monsters/kulu-ya-ku.png",
-    "Kushala Daora": "assets/monsters/kushala-daora.webp",
-
-    // Legiana
-    "Legiana": "assets/monsters/legiana.png",
-    "Shrieking Legiana": "assets/monsters/legiana.png",
-
-    // Lunastra & Nargacuga
-    "Lunastra": "assets/monsters/lunastra.png",
-    "Nargacuga": "assets/monsters/nargacuga.png",
-
-    // Nergigante
-    "Nergigante": "assets/monsters/nergigante.png",
-    "Ruiner Nergigante": "assets/monsters/nergigante.png",
-
-    // Paolumu
-    "Paolumu": "assets/monsters/paolumu.png",
-    "Nightshade Paolumu": "assets/monsters/paolumu.png",
-
-    // Pukei-Pukei
-    "Pukei-Pukei": "assets/monsters/pukei-pukei.png",
-    "Coral Pukei-Pukei": "assets/monsters/pukei-pukei.png",
-
-    // Rajang
-    "Rajang": "assets/monsters/rajang.png",
-    "Furious Rajang": "assets/monsters/rajang.png",
-
-    // Rathalos
-    "Rathalos": "assets/monsters/rathalos.png",
-    "Azure Rathalos": "assets/monsters/rathalos.png",
-    "Silver Rathalos": "assets/monsters/rathalos.png",
-
-    // Teostra
-    "Teostra": "assets/monsters/teostra.png",
-
-    // Tigrex
-    "Tigrex": "assets/monsters/tigrex.png",
-    "Brute Tigrex": "assets/monsters/tigrex.png",
-
-    // Tobi-Kadachi (Viper sudah memiliki file gambar terpisah)
-    "Tobi-Kadachi": "assets/monsters/tobi-kadachi.png",
-    "Viper Tobi-Kadachi": "assets/monsters/viper-tobi-kadachi.png",
-
-    // Uragaan
-    "Uragaan": "assets/monsters/uragaan.png",
-
-    // Vaal Hazak
-    "Vaal Hazak": "assets/monsters/vaal-hazak.png",
-    "Blackveil Vaal Hazak": "assets/monsters/vaal-hazak.png",
-
-    // Velkhana
-    "Velkhana": "assets/monsters/velkhana.png",
-
-    // Yian Garuga
-    "Yian Garuga": "assets/monsters/yian-garuga.png",
-    "Scarred Yian Garuga": "assets/monsters/yian-garuga.png",
-
-    // Zinogre
-    "Zinogre": "assets/monsters/zinogre.png",
-    "Stygian Zinogre": "assets/monsters/zinogre.png",
-
-        // Monster tambahan
-    "Behemoth": "assets/monsters/behemoth.png",
-    "Deviljho": "assets/monsters/deviljho.png",
-    "Dodogama": "assets/monsters/dodogama.png",
-    "Jyuratodus": "assets/monsters/jyuratodus.png",
-    "Kirin": "assets/monsters/kirin.png",
-    "Kulve Taroth": "assets/monsters/kulve-taroth.png",
-    "Lavasioth": "assets/monsters/lavasioth.png",
-    "Leshen": "assets/monsters/leshen.png",
-    "Ancient Leshen": "assets/monsters/leshen.png",
-    "Namielle": "assets/monsters/namielle.png",
-    "Odogaron": "assets/monsters/odogaron.png",
-    "Rathian": "assets/monsters/rathian.png",
-    "Pink Rathian": "assets/monsters/rathian.png",
-    "Radobaan": "assets/monsters/radobaan.png",
-    "Safi'jiiva": "assets/monsters/safi-jiiva.png",
-    "Tzitzi-Ya-Ku": "assets/monsters/tzitzi-ya-ku.png",
-    "Xeno'jiiva": "assets/monsters/xeno-jiiva.png",
-    "Zorah Magdaros": "assets/monsters/zorah-magdaros.png"
-};
-
-// SVG Emblem Fallback jika monster MHW:I belum memiliki file PNG di folder assets/monsters/
-window.MONSTER_PLACEHOLDER_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
-  <rect width="200" height="200" fill="none"/>
-  <polygon points="100,22 168,61 168,139 100,178 32,139 32,61" stroke="#d97706" stroke-width="3" stroke-opacity="0.45" fill="#1c1917" fill-opacity="0.6"/>
-  <polygon points="100,36 154,68 154,132 100,164 46,132 46,68" stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.25" fill="none"/>
-  <path d="M72 118 L100 66 L128 118 L100 105 Z" fill="#f59e0b" fill-opacity="0.25" stroke="#fbbf24" stroke-width="2"/>
-  <circle cx="100" cy="134" r="6" fill="#fbbf24" fill-opacity="0.6"/>
-  <text x="100" y="154" text-anchor="middle" fill="#a8a29e" font-family="sans-serif" font-size="9" font-weight="bold" letter-spacing="2">GUILD ARCHIVE</text>
-</svg>
-`);
-
-window.getMonsterArtwork = function (monsterName) {
-    if (!monsterName) return window.MONSTER_PLACEHOLDER_SVG;
-
-    if (window.monsterArtwork[monsterName]) {
-        return window.monsterArtwork[monsterName];
+    function slugify(name) {
+        return name
+            .toLowerCase()
+            .replace(/'/g, "-")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
     }
 
-    // Fallback otomatis berdasarkan akhiran nama monster dasar
-    const baseMatch = Object.keys(window.monsterArtwork).find((baseName) =>
-        monsterName.toLowerCase().endsWith(" " + baseName.toLowerCase())
-    );
-    if (baseMatch) {
-        return window.monsterArtwork[baseMatch];
+    function escapeXml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
     }
 
-    const slug = monsterName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    return `assets/monsters/${slug}.png`;
-};
+    /**
+     * Mengembalikan info gambar monster.
+     * @returns {{src: string, sharedFrom: string|null}}
+     */
+    window.getMonsterArtwork = function (monsterName) {
+        if (!monsterName) return { src: window.getMonsterPlaceholder(""), sharedFrom: null };
+        const baseName = SHARED_ART[monsterName] || monsterName;
+        const src = FILE_OVERRIDES[baseName] || `assets/monsters/${slugify(baseName)}.png`;
+        return { src, sharedFrom: baseName !== monsterName ? baseName : null };
+    };
+
+    /** Placeholder emblem dengan inisial monster (dipakai bila file gambar tidak ditemukan) */
+    window.getMonsterPlaceholder = function (monsterName) {
+        const initials = (monsterName || "?")
+            .replace(/[^A-Za-z\s-]/g, "")
+            .split(/[\s-]+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0].toUpperCase())
+            .join("") || "?";
+
+        const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="200" fill="url(#g)"/>
+  <polygon points="120,28 176,60 176,124 120,156 64,124 64,60" fill="#1c1917" fill-opacity="0.75" stroke="#d97706" stroke-opacity="0.55" stroke-width="2.5"/>
+  <polygon points="120,40 165,66 165,118 120,144 75,118 75,66" fill="none" stroke="#fbbf24" stroke-opacity="0.22" stroke-width="1.2"/>
+  <text x="120" y="104" text-anchor="middle" fill="#fcd34d" font-family="Trebuchet MS, sans-serif" font-size="34" font-weight="900" letter-spacing="2">${escapeXml(initials)}</text>
+  <text x="120" y="180" text-anchor="middle" fill="#a8a29e" font-family="Trebuchet MS, sans-serif" font-size="10" font-weight="700" letter-spacing="2.5">ARTWORK NOT YET IN ARCHIVE</text>
+</svg>`;
+        return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    };
+
+    /**
+     * Pasang gambar monster ke elemen <img> dengan fallback placeholder yang aman
+     * (tidak pernah memakai gambar armor).
+     */
+    window.applyMonsterImage = function (imgEl, monsterName) {
+        const art = window.getMonsterArtwork(monsterName);
+        imgEl.dataset.fallback = "0";
+        imgEl.classList.remove("is-placeholder");
+        imgEl.onerror = () => {
+            if (imgEl.dataset.fallback === "1") return;
+            imgEl.dataset.fallback = "1";
+            imgEl.classList.add("is-placeholder");
+            imgEl.src = window.getMonsterPlaceholder(monsterName);
+        };
+        imgEl.src = art.src;
+        imgEl.alt = monsterName;
+        return art;
+    };
+})();

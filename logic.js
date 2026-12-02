@@ -1,493 +1,643 @@
 /**
- * Hunter's Kompendium UI Controller (Monster Hunter: World & Iceborne)
+ * Know Your Prey - UI Controller (Monster Hunter: World & Iceborne)
  */
 (function () {
-    let monsters = [];
-    let currentMonster = null;
-    let currentRank = "master";
+    const RANKS = ["low", "high", "master"];
+    const RANK_TITLES = { low: "Low Rank", high: "High Rank", master: "Master Rank" };
+    const RANK_SHORT = { low: "LR", high: "HR", master: "MR" };
 
-    const ELEMENT_BADGE_STYLES = {
-        fire: "border-red-500/40 bg-red-950/50 text-red-300",
-        water: "border-sky-500/40 bg-sky-950/50 text-sky-300",
-        thunder: "border-yellow-500/40 bg-yellow-950/50 text-yellow-300",
-        ice: "border-cyan-500/40 bg-cyan-950/50 text-cyan-300",
-        dragon: "border-purple-500/40 bg-purple-950/50 text-purple-300",
-        poison: "border-fuchsia-500/40 bg-fuchsia-950/50 text-fuchsia-300",
-        sleep: "border-indigo-500/40 bg-indigo-950/50 text-indigo-300",
-        paralysis: "border-amber-500/40 bg-amber-950/50 text-amber-300",
-        blast: "border-orange-500/40 bg-orange-950/50 text-orange-300",
-        stun: "border-stone-500/40 bg-stone-800/70 text-stone-200"
+    const state = {
+        monsters: [],
+        visible: [],          // hasil filter (dipakai untuk tombol prev/next di modal)
+        rankFilter: "all",
+        current: null,
+        rank: "low",
+        view: "armor",
+        dropMethod: "all",
+        gender: "male",
+        openSetId: null
     };
 
-    const grid = document.getElementById("monsterGrid");
-    const searchInput = document.getElementById("searchInput");
-    const classFilter = document.getElementById("classFilter");
-    const elementFilter = document.getElementById("elementFilter");
-    const loadingState = document.getElementById("loadingState");
-    const errorState = document.getElementById("errorState");
-    const emptyState = document.getElementById("emptyState");
-    const apiStatusBadge = document.getElementById("apiStatusBadge");
-    const modal = document.getElementById("monsterModal");
+    const $ = (id) => document.getElementById(id);
+    const grid = $("monsterGrid");
+    const searchInput = $("searchInput");
+    const classFilter = $("classFilter");
+    const elementFilter = $("elementFilter");
+    const sortSelect = $("sortSelect");
+    const modal = $("monsterModal");
 
-    function renderStars(count) {
+    /* ------------------------------------------------------------------ */
+    /* Utilities                                                          */
+    /* ------------------------------------------------------------------ */
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function highlight(text, term) {
+        const safe = esc(text);
+        if (!term) return safe;
+        const idx = text.toLowerCase().indexOf(term);
+        if (idx < 0) return safe;
+        return esc(text.slice(0, idx)) + "<mark>" + esc(text.slice(idx, idx + term.length)) + "</mark>" + esc(text.slice(idx + term.length));
+    }
+
+    function plural(n, word) {
+        return `${n} ${word}${n === 1 ? "" : "s"}`;
+    }
+
+    function stars(count) {
         const filled = "★".repeat(Math.min(3, Math.max(0, count)));
         const empty = "☆".repeat(Math.max(0, 3 - count));
-        const color = count >= 3 ? "text-amber-300" : count === 2 ? "text-amber-500" : "text-zinc-400";
-        return `<span class="font-bold tracking-wider ${color}">${filled}<span class="text-zinc-600">${empty}</span></span>`;
+        return `<span class="font-bold tracking-wider text-amber-300">${filled}<span class="text-zinc-600">${empty}</span></span>`;
+    }
+
+    const PIECE_ICONS = {
+        Head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 14a7 7 0 1 1 14 0v4H5z"/><path d="M8 14h8"/></svg>',
+        Chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4l5 3 5-3 3 4-3 3v9H7v-9L4 8z"/></svg>',
+        Gloves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 21v-6L6 10V5h2v5h1V3h2v7h1V4h2v6h1V6h2v8l-3 3v4z"/></svg>',
+        Waist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="9" width="18" height="6" rx="1"/><rect x="10" y="8" width="4" height="8"/></svg>',
+        Legs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h10l-1 9 1 9h-4l-1-8-1 8H7l1-9z"/></svg>'
+    };
+
+    function pieceImage(piece) {
+        return state.gender === "female"
+            ? piece.imageFemale || piece.imageMale
+            : piece.imageMale || piece.imageFemale;
+    }
+
+    function pieceThumb(piece) {
+        const src = pieceImage(piece);
+        if (src) {
+            return `<div class="piece-thumb" title="${esc(piece.name)}"><img src="${esc(src)}" alt="${esc(piece.name)}" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'no-img',textContent:'${esc(piece.type)}'}))"></div>`;
+        }
+        return `<div class="piece-thumb" title="${esc(piece.name)} (no image in API)"><span class="no-img">${PIECE_ICONS[piece.type] || ""}${esc(piece.type)}</span></div>`;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Grid / filters                                                     */
+    /* ------------------------------------------------------------------ */
+    function renderSkeleton() {
+        $("loadingState").innerHTML = Array.from({ length: 8 }, () => '<div class="skeleton"></div>').join("");
     }
 
     function populateSpeciesFilter() {
-        const currentVal = classFilter.value;
-        const speciesList = [...new Set(monsters.map((m) => m.species))].sort();
-        classFilter.innerHTML = `<option value="all">All species (${speciesList.length})</option>`;
-        speciesList.forEach((sp) => {
-            const opt = document.createElement("option");
-            opt.value = sp;
-            opt.textContent = sp;
-            classFilter.appendChild(opt);
-        });
-        if ([...classFilter.options].some((o) => o.value === currentVal)) {
-            classFilter.value = currentVal;
+        const current = classFilter.value;
+        const counts = {};
+        state.monsters.forEach((m) => (counts[m.species] = (counts[m.species] || 0) + 1));
+        const species = Object.keys(counts).sort();
+        classFilter.innerHTML =
+            `<option value="all">All species (${species.length})</option>` +
+            species.map((sp) => `<option value="${esc(sp)}">${esc(sp)} (${counts[sp]})</option>`).join("");
+        if ([...classFilter.options].some((o) => o.value === current)) classFilter.value = current;
+    }
+
+    /** Cari alasan monster cocok dengan kata kunci (untuk ditampilkan di kartu) */
+    function findMatch(monster, term) {
+        if (!term) return { ok: true };
+        if (monster.name.toLowerCase().includes(term)) return { ok: true };
+        if (monster.species.toLowerCase().includes(term)) return { ok: true };
+
+        const loc = monster.locations.find((l) => l.toLowerCase().includes(term));
+        if (loc) return { ok: true, label: "Habitat", text: loc };
+
+        for (const rank of RANKS) {
+            const drop = monster.drops[rank].find((d) => d.itemName.toLowerCase().includes(term));
+            if (drop) return { ok: true, label: `Drop ${RANK_SHORT[rank]}`, text: drop.itemName, extra: `${drop.chance}%` };
         }
+        for (const rank of RANKS) {
+            const set = monster.armorSets[rank].find((s) => s.name.toLowerCase().includes(term));
+            if (set) return { ok: true, label: `Armor ${RANK_SHORT[rank]}`, text: set.name };
+        }
+        for (const rank of RANKS) {
+            const mat = monster.forgeMaterials[rank].find((m) => m.name.toLowerCase().includes(term));
+            if (mat) return { ok: true, label: `Material ${RANK_SHORT[rank]}`, text: mat.name };
+        }
+        return { ok: false };
     }
 
-    function monsterMatchesSearch(monster, term) {
-        if (!term) return true;
-        if (monster.name.toLowerCase().includes(term)) return true;
-        if (monster.species.toLowerCase().includes(term)) return true;
-        if (monster.locations.some((loc) => loc.toLowerCase().includes(term))) return true;
-
-        // Cek juga pada daftar material drop (Low, High, Master Rank)
-        const allDrops = [
-            ...monster.drops.low,
-            ...monster.drops.high,
-            ...monster.drops.master
-        ];
-        return allDrops.some((d) => d.itemName.toLowerCase().includes(term));
+    function filtersActive() {
+        return (
+            searchInput.value.trim() !== "" ||
+            classFilter.value !== "all" ||
+            elementFilter.value !== "all" ||
+            state.rankFilter !== "all" ||
+            sortSelect.value !== "name"
+        );
     }
 
-    function getMatchingMaterialHint(monster, term) {
-        if (!term || monster.name.toLowerCase().includes(term)) return null;
-        const allDrops = [
-            ...monster.drops.master.map((d) => ({ ...d, rankLabel: "MR" })),
-            ...monster.drops.high.map((d) => ({ ...d, rankLabel: "HR" })),
-            ...monster.drops.low.map((d) => ({ ...d, rankLabel: "LR" }))
-        ];
-        const found = allDrops.find((d) => d.itemName.toLowerCase().includes(term));
-        return found ? `${found.itemName} (${found.rankLabel} ${found.chance}%)` : null;
+    function resetFilters() {
+        searchInput.value = "";
+        classFilter.value = "all";
+        elementFilter.value = "all";
+        sortSelect.value = "name";
+        setRankFilter("all");
+    }
+
+    function setRankFilter(rank) {
+        state.rankFilter = rank;
+        document.querySelectorAll("[data-rank-filter]").forEach((b) => b.classList.toggle("is-active", b.dataset.rankFilter === rank));
+        renderGrid();
+    }
+
+    function totalArmor(m) {
+        return RANKS.reduce((n, r) => n + m.armorSets[r].length, 0);
     }
 
     function renderGrid() {
         const term = searchInput.value.trim().toLowerCase();
-        const selSpecies = classFilter.value;
-        const selElem = elementFilter.value;
+        const species = classFilter.value;
+        const element = elementFilter.value;
 
-        const filtered = monsters.filter((m) => {
-            const matchSearch = monsterMatchesSearch(m, term);
-            const matchSpecies = selSpecies === "all" || m.species === selSpecies;
-            const matchElem =
-                selElem === "all" ||
-                m.weaknesses.elemental.some(
-                    (w) => w.label.toLowerCase() === selElem.toLowerCase() && w.stars >= 2
-                );
-            return matchSearch && matchSpecies && matchElem;
+        const rows = [];
+        state.monsters.forEach((m) => {
+            const match = findMatch(m, term);
+            if (!match.ok) return;
+            if (species !== "all" && m.species !== species) return;
+            if (element !== "all" && !m.weaknesses.elemental.some((w) => w.element === element && w.stars >= 2)) return;
+            if (state.rankFilter !== "all" && !m.rankInfo[state.rankFilter].available) return;
+            rows.push({ m, match });
         });
+
+        const sort = sortSelect.value;
+        rows.sort((a, b) => {
+            if (sort === "species") return a.m.species.localeCompare(b.m.species) || a.m.name.localeCompare(b.m.name);
+            if (sort === "armor") return totalArmor(b.m) - totalArmor(a.m) || a.m.name.localeCompare(b.m.name);
+            return a.m.name.localeCompare(b.m.name);
+        });
+
+        state.visible = rows.map((r) => r.m);
+        $("resultCount").textContent = rows.length;
+        $("totalCount").textContent = state.monsters.length;
+        $("emptyState").classList.toggle("hidden", rows.length > 0 || state.monsters.length === 0);
+        $("resetFiltersBtn").classList.toggle("hidden", !filtersActive());
 
         grid.innerHTML = "";
-        document.getElementById("resultCount").textContent = filtered.length;
-        emptyState.classList.toggle("hidden", filtered.length > 0 || monsters.length === 0);
-
-        filtered.forEach((m, idx) => {
-            const card = document.createElement("article");
-            card.className = "monster-card rounded-sm";
-            card.tabIndex = 0;
-            card.setAttribute("role", "button");
-            card.setAttribute("aria-label", `View ${m.name} dossier`);
-
-            const artUrl = window.getMonsterArtwork(m.name);
-            const rankBadges = [
-                m.availableRanks.low ? `<span class="rounded bg-emerald-950/90 border border-emerald-500/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">LR</span>` : "",
-                m.availableRanks.high ? `<span class="rounded bg-amber-950/90 border border-amber-500/40 px-1.5 py-0.5 text-[9px] font-black text-amber-300">HR</span>` : "",
-                m.availableRanks.master ? `<span class="rounded bg-rose-950/90 border border-rose-500/40 px-1.5 py-0.5 text-[9px] font-black text-rose-300">MR</span>` : ""
-            ].filter(Boolean).join("");
-
-            const materialHint = getMatchingMaterialHint(m, term);
-            const topWeaknesses = m.weaknesses.elemental.slice(0, 2);
-
-            card.innerHTML = `
-                <div class="monster-art">
-                    <img src="${artUrl}" alt="${m.name}" loading="lazy" decoding="async">
-                    <span class="absolute left-3 top-3 z-10 rounded-sm border border-white/15 bg-black/60 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-amber-100">${m.species}</span>
-                    <div class="absolute right-3 top-3 z-10 flex gap-1">${rankBadges}</div>
-                </div>
-                <div class="monster-card-body px-4 pb-4">
-                    <div class="monster-number mb-1">GUILD RECORD #${String(idx + 1).padStart(2, "0")}</div>
-                    <div class="monster-name text-xl font-black uppercase leading-tight">${m.name}</div>
-                    ${
-                        materialHint
-                            ? `<div class="mt-2 rounded border border-amber-500/30 bg-amber-950/30 px-2 py-1 text-[11px] text-amber-200">Drop: <strong>${materialHint}</strong></div>`
-                            : ""
-                    }
-                    <div class="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
-                        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Weakness</span>
-                        <div class="flex flex-wrap justify-end gap-1">
-                            ${
-                                topWeaknesses.length
-                                    ? topWeaknesses
-                                          .map(
-                                              (w) =>
-                                                  `<span class="element-tag rounded-sm px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">${w.label} ${"★".repeat(w.stars)}</span>`
-                                          )
-                                          .join("")
-                                    : `<span class="element-tag rounded-sm px-2 py-0.5 text-[10px] font-black uppercase">None</span>`
-                            }
-                        </div>
-                    </div>
-                    <div class="mt-3 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                        <span>Drops &amp; Armor Sets</span>
-                        <span class="text-amber-400" aria-hidden="true">&#x2197;</span>
-                    </div>
-                </div>
-            `;
-
-            const imgEl = card.querySelector("img");
-            let triedArmor = false;
-            imgEl.addEventListener("error", () => {
-                // 1) gambar monster lokal tidak ada -> coba gambar armor dari mhw-db
-                if (!triedArmor && m.armorImage) {
-                    triedArmor = true;
-                    imgEl.src = m.armorImage;
-                    return;
-                }
-                // 2) armor juga tidak ada -> placeholder
-                imgEl.src = window.MONSTER_PLACEHOLDER_SVG;
-            });
-
-            card.addEventListener("click", () => openModal(m));
-            card.addEventListener("keydown", (event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openModal(m);
-                }
-            });
-
-            grid.appendChild(card);
-        });
+        const frag = document.createDocumentFragment();
+        rows.forEach(({ m, match }) => frag.appendChild(buildCard(m, match, term)));
+        grid.appendChild(frag);
     }
 
-    function renderWeaknessList(list, containerEl) {
-        if (!list || list.length === 0) {
-            containerEl.innerHTML = `<p class="text-zinc-500">No significant weakness recorded.</p>`;
+    function buildCard(m, match, term) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "monster-card rounded-sm";
+        card.setAttribute("aria-label", `Open ${m.name} details`);
+
+        const rankPills = RANKS.map((r) => {
+            const info = m.rankInfo[r];
+            const title = info.available
+                ? `${RANK_TITLES[r]}: ${plural(info.armor, "armor set")}${info.drops ? `, ${info.drops} drops` : ""}`
+                : `${RANK_TITLES[r]}: no data`;
+            return `<span class="rank-pill ${info.available ? "rank-" + r : "rank-off"}" title="${esc(title)}">${RANK_SHORT[r]}</span>`;
+        }).join("");
+
+        const weak = m.weaknesses.primary.slice(0, 2);
+        const weakHtml = weak.length
+            ? weak.map((w) => `<span class="element-tag el-${w.element}">${esc(w.label)} ${"★".repeat(w.stars)}</span>`).join("")
+            : `<span class="element-tag el-none">None</span>`;
+
+        const hint = match.label
+            ? `<div class="mt-2 truncate rounded-sm border border-amber-500/30 bg-amber-950/30 px-2 py-1 text-[11px] text-amber-100"><span class="font-bold text-amber-300">${esc(match.label)}:</span> ${highlight(match.text, term)}${match.extra ? ` <span class="text-zinc-400">(${esc(match.extra)})</span>` : ""}</div>`
+            : "";
+
+        card.innerHTML = `
+            <div class="monster-art">
+                <img alt="" loading="lazy" decoding="async">
+                <span class="species-badge">${esc(m.species)}</span>
+                <div class="absolute right-3 top-3 z-10 flex gap-1">${rankPills}</div>
+            </div>
+            <div class="monster-card-body">
+                <div class="monster-number mb-1">GUILD RECORD #${String(m.recordNo).padStart(2, "0")}</div>
+                <div class="monster-name text-xl font-black uppercase leading-tight">${highlight(m.name, term)}</div>
+                ${hint}
+                <div class="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+                    <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Weak to</span>
+                    <div class="flex flex-wrap justify-end gap-1">${weakHtml}</div>
+                </div>
+                <div class="mt-auto flex items-center justify-between pt-3 text-[11px] font-bold text-zinc-400">
+                    <span>${plural(totalArmor(m), "armor set")}${m.hasDropData ? " &middot; drop rates" : ""}</span>
+                    <span class="text-amber-400">View details &rarr;</span>
+                </div>
+            </div>
+        `;
+
+        window.applyMonsterImage(card.querySelector("img"), m.name);
+        card.addEventListener("click", () => openModal(m));
+        return card;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Modal: overview                                                    */
+    /* ------------------------------------------------------------------ */
+    function renderWeaknessList(list, el, compact) {
+        if (!list || !list.length) {
+            el.innerHTML = `<p class="text-zinc-500">No data recorded.</p>`;
             return;
         }
-
-        containerEl.innerHTML = list
-            .map((w) => {
-                const badgeClass = ELEMENT_BADGE_STYLES[w.element] || "border-zinc-700 bg-zinc-800 text-zinc-200";
-                return `
-                    <div class="flex items-center justify-between gap-2 rounded border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5">
-                        <div class="flex items-center gap-2">
-                            <span class="rounded border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${badgeClass}">${w.label}</span>
-                            ${w.condition ? `<span class="text-[11px] italic text-zinc-400">(${w.condition})</span>` : ""}
-                        </div>
-                        <div>${renderStars(w.stars)}</div>
+        el.innerHTML = list
+            .map(
+                (w) => `
+                <div class="flex items-center justify-between gap-2 rounded-sm border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <span class="element-tag el-${w.element}">${esc(w.label)}</span>
+                        ${!compact && w.condition ? `<span class="truncate text-[11px] italic text-zinc-400">${esc(w.condition)}</span>` : ""}
                     </div>
-                `;
-            })
+                    ${stars(w.stars)}
+                </div>`
+            )
             .join("");
     }
 
-    function populateDropMethodFilter(dropsForRank) {
-        const methodFilter = document.getElementById("dropMethodFilter");
-        const methods = [...new Set(dropsForRank.map((d) => d.type))].sort();
-        methodFilter.innerHTML = `<option value="all">All Methods (${dropsForRank.length})</option>`;
-        methods.forEach((m) => {
-            const opt = document.createElement("option");
-            opt.value = m;
-            opt.textContent = m;
-            methodFilter.appendChild(opt);
-        });
+    function renderOverview(m) {
+        $("modalName").textContent = m.name;
+        $("modalSpeciesBadge").textContent = m.species;
+        $("modalEcology").textContent = m.description;
+
+        const art = window.applyMonsterImage($("modalImage"), m.name);
+        const note = $("modalArtNote");
+        note.textContent = art.sharedFrom ? `Artwork: ${art.sharedFrom} (base form)` : "";
+        note.classList.toggle("hidden", !art.sharedFrom);
+
+        renderWeaknessList(m.weaknesses.elemental, $("modalElementWeaknesses"), false);
+        renderWeaknessList(m.weaknesses.status, $("modalStatusWeaknesses"), true);
+
+        $("modalLocations").innerHTML = m.locations.length
+            ? m.locations.map((l) => `<span class="rounded-sm border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-300">${esc(l)}</span>`).join("")
+            : `<span class="text-zinc-500">Unknown</span>`;
+
+        $("modalAilments").innerHTML = m.ailments.length
+            ? m.ailments
+                  .map(
+                      (a) => `<div class="rounded-sm border border-rose-900/50 bg-rose-950/25 px-2.5 py-1.5">
+                        <div class="font-bold text-rose-300">${esc(a.name)}</div>
+                        ${a.description ? `<div class="mt-0.5 text-[11px] leading-snug text-zinc-400">${esc(a.description)}</div>` : ""}
+                    </div>`
+                  )
+                  .join("")
+            : `<span class="text-zinc-500">None recorded</span>`;
+
+        const idx = state.visible.indexOf(m);
+        $("prevMonsterBtn").disabled = idx <= 0;
+        $("nextMonsterBtn").disabled = idx < 0 || idx >= state.visible.length - 1;
     }
 
-    function renderRankContent(monster, rank) {
-        currentRank = rank;
-        const rankTitles = {
-            low: "Low Rank",
-            high: "High Rank",
-            master: "Master Rank"
+    /* ------------------------------------------------------------------ */
+    /* Modal: rank + view                                                 */
+    /* ------------------------------------------------------------------ */
+    function renderRankTabs(m) {
+        $("rankTabs").innerHTML = RANKS.map((r) => {
+            const info = m.rankInfo[r];
+            const parts = [];
+            if (info.armor) parts.push(plural(info.armor, "set"));
+            if (info.drops) parts.push(`${info.drops} drops`);
+            const meta = parts.length ? parts.join(" · ") : "No data";
+            return `<button type="button" role="tab" class="rank-btn ${r === state.rank ? "is-active" : ""}" data-rank="${r}" aria-selected="${r === state.rank}" ${info.available ? "" : "disabled"}>
+                <span class="rank-title">${RANK_TITLES[r]}</span>
+                <span class="rank-meta">${meta}</span>
+            </button>`;
+        }).join("");
+    }
+
+    function renderViewTabs(m) {
+        const counts = {
+            armor: m.armorSets[state.rank].length,
+            drops: m.drops[state.rank].length,
+            forge: m.forgeMaterials[state.rank].length
         };
-
-        document.getElementById("activeRankLabel").textContent = rankTitles[rank];
-        document.getElementById("activeArmorRankLabel").textContent = rankTitles[rank];
-
-        // Update active state tombol tab
-        document.querySelectorAll("#rankTabs .rank-tab").forEach((btn) => {
-            const btnRank = btn.dataset.rank;
-            const dropCount = monster.drops[btnRank]?.length || 0;
-            btn.textContent = `${rankTitles[btnRank]} (${dropCount})`;
-            btn.classList.remove("active-low", "active-high", "active-master");
-            if (btnRank === rank) {
-                btn.classList.add(`active-${rank}`);
-            }
+        document.querySelectorAll("#viewTabs .view-tab").forEach((tab) => {
+            const v = tab.dataset.view;
+            tab.classList.toggle("is-active", v === state.view);
+            tab.setAttribute("aria-selected", v === state.view);
+            tab.querySelector(".count").textContent = counts[v];
         });
-
-        const rankDrops = monster.drops[rank] || [];
-        populateDropMethodFilter(rankDrops);
-        renderDropsTable(rankDrops, "all");
-        renderArmorSets(monster.armorSets[rank] || [], rankTitles[rank]);
     }
 
-    function renderDropsTable(rankDrops, methodFilterVal) {
-        const tbody = document.getElementById("dropsTableBody");
-        const filteredDrops =
-            methodFilterVal === "all"
-                ? rankDrops
-                : rankDrops.filter((d) => d.type === methodFilterVal);
+    function renderPanel() {
+        const m = state.current;
+        if (!m) return;
+        renderRankTabs(m);
+        renderViewTabs(m);
+        const panel = $("viewPanel");
+        if (state.view === "armor") panel.innerHTML = armorView(m);
+        else if (state.view === "drops") panel.innerHTML = dropsView(m);
+        else panel.innerHTML = forgeView(m);
+    }
 
-        if (!filteredDrops.length) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="4" class="py-8 text-center text-zinc-500">
-                        Monster ini tidak memiliki tabel material drop pada rank ini.
-                    </td>
-                </tr>
-            `;
-            return;
+    /* ---------- Armor view ---------- */
+    function armorView(m) {
+        const sets = m.armorSets[state.rank];
+        const rankTitle = RANK_TITLES[state.rank];
+        if (!sets.length) {
+            return `<div class="notice">No forgeable <strong>${rankTitle}</strong> armor set from ${esc(m.name)} is listed in mhw-db.com. Try another rank above.</div>`;
         }
 
-        tbody.innerHTML = filteredDrops
-            .map((d) => {
-                const barColor =
-                    d.chance >= 40
-                        ? "bg-emerald-500"
-                        : d.chance >= 15
-                        ? "bg-amber-400"
-                        : "bg-rose-400";
-                const textColor =
-                    d.chance >= 40
-                        ? "text-emerald-300"
-                        : d.chance >= 15
-                        ? "text-amber-300"
-                        : "text-rose-300";
+        const anyImages = sets.some((s) => s.hasImages);
+        const toolbar = `
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs text-zinc-400">Click a set to see each piece's skills, slots, and crafting materials.</p>
+                ${
+                    anyImages
+                        ? `<div class="gender-toggle" role="group" aria-label="Armor preview">
+                            <button type="button" data-gender="male" class="${state.gender === "male" ? "is-active" : ""}">Male</button>
+                            <button type="button" data-gender="female" class="${state.gender === "female" ? "is-active" : ""}">Female</button>
+                           </div>`
+                        : ""
+                }
+            </div>
+            ${
+                anyImages
+                    ? ""
+                    : `<div class="notice mb-3">mhw-db.com does not provide preview images for ${rankTitle} armor yet, so each piece is shown by its slot type.</div>`
+            }`;
 
+        const cards = sets
+            .map((set) => {
+                const open = state.openSetId === set.id;
+                const bonus = set.bonus ? `<span class="text-amber-300">${esc(set.bonus.name)}</span>` : `<span class="text-zinc-500">No set bonus</span>`;
                 return `
-                    <tr class="hover:bg-zinc-900/70">
-                        <td class="font-bold text-zinc-100">
-                            ${d.itemName}
-                            <span class="ml-1.5 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">R${d.rarity}</span>
-                        </td>
-                        <td class="text-zinc-300">${d.method}</td>
-                        <td class="text-center font-semibold text-zinc-300">x${d.quantity}</td>
-                        <td class="text-right">
-                            <div class="inline-flex items-center justify-end gap-2">
-                                <div class="hidden h-1.5 w-16 overflow-hidden rounded-full bg-zinc-800 sm:block">
-                                    <div class="h-full ${barColor}" style="width: ${Math.min(100, d.chance)}%"></div>
-                                </div>
-                                <span class="min-w-[3rem] font-black ${textColor}">${d.chance}%</span>
-                            </div>
-                        </td>
-                    </tr>
-                `;
+                <article class="armor-card ${open ? "is-open" : ""}" style="${open ? "grid-column: 1 / -1" : ""}">
+                    <button type="button" class="armor-card-head" data-set-id="${set.id}" aria-expanded="${open}">
+                        <div class="min-w-0">
+                            <div class="truncate text-sm font-black uppercase tracking-wide text-white">${esc(set.name)}</div>
+                            <div class="mt-0.5 text-[11px] text-zinc-400">Defense <strong class="text-zinc-200">${set.totalDefense}</strong> &middot; ${bonus}</div>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <span class="variant-badge">${esc(set.variant)}</span>
+                            <span class="text-xs text-zinc-400" aria-hidden="true">${open ? "▴" : "▾"}</span>
+                        </div>
+                    </button>
+                    <div class="piece-strip">${set.pieces.map(pieceThumb).join("")}</div>
+                    ${open ? armorDetail(set) : ""}
+                </article>`;
             })
             .join("");
+
+        return `${toolbar}<div class="armor-grid">${cards}</div>`;
     }
 
-    function renderArmorSets(sets, rankTitle) {
-        const container = document.getElementById("armorSetsContainer");
-        if (!sets || sets.length === 0) {
-            container.innerHTML = `
-                <div class="rounded border border-dashed border-zinc-800 bg-zinc-900/40 px-4 py-6 text-center text-xs text-zinc-500">
-                    Tidak ada armor set khusus monster ini pada ${rankTitle}.
-                </div>
-            `;
-            return;
+    function armorDetail(set) {
+        const bonus = set.bonus
+            ? `<div class="mb-3 rounded-sm border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-xs">
+                    <div class="font-black uppercase text-amber-300">Set bonus &mdash; ${esc(set.bonus.name)}</div>
+                    <ul class="mt-1 space-y-0.5 text-zinc-300">
+                        ${set.bonus.ranks.map((r) => `<li><strong class="text-amber-200">${r.pieces} pieces:</strong> ${esc(r.skillName)}${r.description ? ` &mdash; <span class="text-zinc-400">${esc(r.description)}</span>` : ""}</li>`).join("")}
+                    </ul>
+               </div>`
+            : "";
+
+        const res = set.totalResistances;
+        const resHtml = ["fire", "water", "thunder", "ice", "dragon"]
+            .map((k) => `<span class="element-tag el-${k}">${k} ${res[k] > 0 ? "+" : ""}${res[k]}</span>`)
+            .join(" ");
+
+        const rows = set.pieces
+            .map((p) => {
+                const skills = p.skills.length
+                    ? p.skills.map((s) => `<span class="mini-tag">${esc(s.name)} Lv${s.level}</span>`).join(" ")
+                    : `<span class="text-[11px] text-zinc-500">No skills</span>`;
+                const slots = p.slots.length ? p.slots.map((lv) => `<span class="slot-tag">◆${lv}</span>`).join(" ") : `<span class="text-zinc-600">&ndash;</span>`;
+                const mats = p.materials.length ? p.materials.map((mt) => `${esc(mt.name)} <span class="text-zinc-500">×${mt.quantity}</span>`).join(", ") : "&ndash;";
+                return `
+                <div class="piece-row">
+                    ${pieceThumb(p)}
+                    <div class="min-w-0 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div><span class="mr-1.5 rounded-sm bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">${esc(p.type)}</span><strong class="text-sm text-zinc-100">${esc(p.name)}</strong></div>
+                            <div class="flex items-center gap-3 text-[11px] text-zinc-400">
+                                <span>Def <strong class="text-zinc-200">${p.defense}</strong>${p.maxDefense ? ` <span class="text-zinc-500">(max ${p.maxDefense})</span>` : ""}</span>
+                                <span>Slots ${slots}</span>
+                            </div>
+                        </div>
+                        <div class="mt-1.5 flex flex-wrap gap-1">${skills}</div>
+                        <div class="mt-1.5 text-[11px] text-zinc-400">Materials: <span class="text-zinc-300">${mats}</span></div>
+                    </div>
+                </div>`;
+            })
+            .join("");
+
+        return `<div class="armor-detail">
+            ${bonus}
+            <div class="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]"><span class="mr-1 font-bold uppercase tracking-wider text-zinc-500">Total resistances</span>${resHtml}</div>
+            ${rows}
+        </div>`;
+    }
+
+    /* ---------- Drops view ---------- */
+    function dropsView(m) {
+        const rankTitle = RANK_TITLES[state.rank];
+        if (!m.hasDropData) {
+            return `<div class="notice"><strong>mhw-db.com hasn't recorded drop rates for ${esc(m.name)}.</strong><br>
+                Open the <strong>Forge materials</strong> tab to see which materials you need from this monster for its armor.</div>`;
+        }
+        const drops = m.drops[state.rank];
+        if (!drops.length) {
+            const other = RANKS.filter((r) => m.drops[r].length).map((r) => RANK_TITLES[r]).join(" and ");
+            return `<div class="notice">No drop data for <strong>${rankTitle}</strong>. Drop rates for this monster are only available in <strong>${other}</strong>${state.rank === "master" ? " (mhw-db.com does not have Master Rank drop rates yet)" : ""}.</div>`;
         }
 
-        container.innerHTML = sets
-            .map((set) => {
-                const bonusHtml = set.bonus
-                    ? `<div class="mt-2 rounded border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-xs">
-                        <span class="font-black uppercase text-amber-300">Set Bonus — ${set.bonus.name}:</span>
-                        <ul class="mt-1 space-y-0.5 text-zinc-300">
-                            ${set.bonus.ranks
-                                .map((r) => `<li><strong class="text-amber-200">(${r.pieces} pcs)</strong> ${r.skillName}: ${r.description}</li>`)
-                                .join("")}
-                        </ul>
-                       </div>`
-                    : "";
+        const methods = [...new Set(drops.map((d) => d.methodLabel))];
+        if (state.dropMethod !== "all" && !methods.includes(state.dropMethod)) state.dropMethod = "all";
 
-                const piecesHtml = set.pieces
-                    .map((p) => {
-                        const skillsStr = p.skills.length
-                            ? p.skills.map((s) => `<span class="rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-amber-200">${s.name} Lv.${s.level}</span>`).join(" ")
-                            : `<span class="text-[11px] text-zinc-500">No innate skills</span>`;
+        const chips = [`<button type="button" class="chip ${state.dropMethod === "all" ? "is-active" : ""}" data-method="all">All (${drops.length})</button>`]
+            .concat(
+                methods.map((mt) => {
+                    const n = drops.filter((d) => d.methodLabel === mt).length;
+                    return `<button type="button" class="chip ${state.dropMethod === mt ? "is-active" : ""}" data-method="${esc(mt)}">${esc(mt)} (${n})</button>`;
+                })
+            )
+            .join("");
 
-                        const slotsStr = p.slots.length
-                            ? p.slots.map((lv) => `<span class="rounded border border-sky-500/40 bg-sky-950/40 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">[${lv}]</span>`).join(" ")
-                            : `<span class="text-[10px] text-zinc-600">-</span>`;
-
-                        const matsStr = p.materials.length
-                            ? p.materials.map((m) => `${m.name} x${m.quantity}`).join(", ")
-                            : "-";
-
-                        return `
-                            <div class="border-t border-zinc-800/80 py-2.5 text-xs">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <span class="mr-1.5 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">${p.type}</span>
-                                        <strong class="text-zinc-100">${p.name}</strong>
-                                    </div>
-                                    <div class="flex items-center gap-2 text-[11px] text-zinc-400">
-                                        <span>Def: <strong class="text-zinc-200">${p.defense}</strong></span>
-                                        <span>Slots: ${slotsStr}</span>
-                                    </div>
-                                </div>
-                                <div class="mt-1.5 flex flex-wrap gap-1">${skillsStr}</div>
-                                <div class="mt-1 text-[11px] text-zinc-400">Materials: <span class="text-zinc-300">${matsStr}</span></div>
+        const shown = methods.filter((mt) => state.dropMethod === "all" || state.dropMethod === mt);
+        const groups = shown
+            .map((mt) => {
+                const list = drops.filter((d) => d.methodLabel === mt);
+                const rows = list
+                    .map((d) => {
+                        const color = d.chance >= 40 ? "#34d399" : d.chance >= 15 ? "#fbbf24" : "#fb7185";
+                        return `<div class="drop-row">
+                            <div class="min-w-0">
+                                <span class="font-bold text-zinc-100">${esc(d.itemName)}</span>
+                                <span class="ml-1 rounded-sm border border-zinc-700 px-1 text-[10px] text-zinc-400">R${d.rarity}</span>
+                                ${d.subtype ? `<span class="ml-1 text-[11px] text-zinc-500">${esc(d.subtype)}</span>` : ""}
                             </div>
-                        `;
+                            <span class="text-xs font-semibold text-zinc-400">×${d.quantity}</span>
+                            <div class="flex items-center gap-2">
+                                <div class="drop-bar hidden flex-1 sm:block"><span style="width:${Math.min(100, d.chance)}%;background:${color}"></span></div>
+                                <span class="w-10 text-right text-xs font-black" style="color:${color}">${d.chance}%</span>
+                            </div>
+                        </div>`;
                     })
                     .join("");
-
-                return `
-                    <details class="group rounded border border-zinc-800 bg-zinc-900/70 p-3.5" open>
-                        <summary class="flex cursor-pointer list-none items-center justify-between gap-2">
-                            <div>
-                                <span class="text-sm font-black uppercase tracking-wide text-amber-300">${set.name}</span>
-                                <span class="ml-2 text-xs text-zinc-400">(${set.pieces.length} pieces)</span>
-                            </div>
-                            <span class="text-xs font-bold text-zinc-400 group-open:rotate-180 transition-transform">&#9662;</span>
-                        </summary>
-                        ${bonusHtml}
-                        <div class="mt-2.5">${piecesHtml}</div>
-                    </details>
-                `;
+                return `<div class="method-group"><h5>${esc(mt)} <span class="text-zinc-500">${plural(list.length, "item")}</span></h5>${rows}</div>`;
             })
             .join("");
+
+        return `<div class="mb-3 flex flex-wrap gap-2">${chips}</div>${groups}
+            <p class="mt-3 text-[11px] text-zinc-500">Colour guide: <span class="text-emerald-300">common ≥40%</span> · <span class="text-amber-300">uncommon 15–39%</span> · <span class="text-rose-300">rare &lt;15%</span></p>`;
     }
 
-    function openModal(monster) {
-        currentMonster = monster;
-
-        const modalImage = document.getElementById("modalImage");
-        modalImage.src = window.getMonsterArtwork(monster.name);
-        modalImage.alt = monster.name;
-        let modalTriedArmor = false;
-        modalImage.onerror = () => {
-            if (!modalTriedArmor && monster.armorImage) {
-                modalTriedArmor = true;
-                modalImage.src = monster.armorImage;
-                return;
-            }
-            modalImage.src = window.MONSTER_PLACEHOLDER_SVG;
-        };
-
-        document.getElementById("modalSpeciesBadge").textContent = monster.species;
-        document.getElementById("modalName").textContent = monster.name;
-        document.getElementById("modalEcology").textContent = monster.description;
-
-        // Habitats
-        const locationsEl = document.getElementById("modalLocations");
-        locationsEl.innerHTML = monster.locations.length
-            ? monster.locations
-                  .map(
-                      (loc) =>
-                          `<span class="rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-300">${loc}</span>`
-                  )
-                  .join("")
-            : `<span class="text-zinc-500">Unknown habitat</span>`;
-
-        // Ailments
-        const ailmentsEl = document.getElementById("modalAilments");
-        ailmentsEl.innerHTML = monster.ailments.length
-            ? monster.ailments
-                  .map(
-                      (a) => `
-                        <div class="rounded border border-rose-900/50 bg-rose-950/25 px-2.5 py-1.5">
-                            <div class="font-bold text-rose-300">${a.name}</div>
-                            ${a.description ? `<div class="mt-0.5 text-[11px] leading-snug text-zinc-400">${a.description}</div>` : ""}
-                        </div>
-                      `
-                  )
-                  .join("")
-            : `<span class="text-zinc-500">No special ailments recorded</span>`;
-
-        // Weaknesses
-        renderWeaknessList(
-            monster.weaknesses.elemental,
-            document.getElementById("modalElementWeaknesses")
-        );
-        renderWeaknessList(
-            monster.weaknesses.status,
-            document.getElementById("modalStatusWeaknesses")
-        );
-
-        // Pilih rank default tertinggi yang tersedia untuk monster ini (MR -> HR -> LR)
-        const defaultRank = monster.availableRanks.master
-            ? "master"
-            : monster.availableRanks.high
-            ? "high"
-            : "low";
-
-        renderRankContent(monster, defaultRank);
-        modal.showModal();
+    /* ---------- Forge materials view ---------- */
+    function forgeView(m) {
+        const mats = m.forgeMaterials[state.rank];
+        if (!mats.length) {
+            return `<div class="notice">No ${RANK_TITLES[state.rank]} armor recipes, so there are no forge materials to list.</div>`;
+        }
+        const rows = mats
+            .map(
+                (mt) => `<div class="drop-row" style="grid-template-columns: 1fr auto">
+                    <div class="min-w-0"><span class="font-bold text-zinc-100">${esc(mt.name)}</span>
+                        <div class="truncate text-[11px] text-zinc-500">Used in: ${mt.usedIn.map(esc).join(", ")}</div></div>
+                    <span class="text-sm font-black text-amber-300">×${mt.quantity}</span>
+                </div>`
+            )
+            .join("");
+        return `<p class="mb-3 text-xs text-zinc-400">Total materials to forge <strong class="text-zinc-200">every</strong> ${RANK_TITLES[state.rank]} armor piece from this monster.</p>
+            <div class="method-group"><h5>Shopping list <span class="text-zinc-500">${plural(mats.length, "material")}</span></h5>${rows}</div>`;
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Modal open / close / navigation                                    */
+    /* ------------------------------------------------------------------ */
+    function openModal(m, opts = {}) {
+        state.current = m;
+        state.openSetId = null;
+        state.dropMethod = "all";
+        // Rank default: rank pertama yang punya data (LR -> HR -> MR), urut progres game
+        state.rank = RANKS.find((r) => m.rankInfo[r].available) || "low";
+        state.view = m.armorSets[state.rank].length ? "armor" : m.drops[state.rank].length ? "drops" : "armor";
+
+        renderOverview(m);
+        renderPanel();
+        $("viewPanel").parentElement.scrollTop = 0;
+        document.querySelector(".modal-aside").scrollTop = 0;
+
+        if (!modal.open) modal.showModal();
+        if (!opts.skipHash) history.replaceState(null, "", `#monster=${encodeURIComponent(m.name)}`);
+    }
+
+    function step(dir) {
+        const idx = state.visible.indexOf(state.current);
+        const next = state.visible[idx + dir];
+        if (next) openModal(next);
+    }
+
+    function closeModal() {
+        if (modal.open) modal.close();
+    }
+
+    modal.addEventListener("close", () => {
+        state.current = null;
+        history.replaceState(null, "", location.pathname + location.search);
+    });
+
+    /* ------------------------------------------------------------------ */
+    /* Load                                                               */
+    /* ------------------------------------------------------------------ */
     async function loadKompendium(forceRefresh = false) {
-        loadingState.classList.remove("hidden");
-        errorState.classList.add("hidden");
+        const badge = $("apiStatusBadge");
+        renderSkeleton();
+        $("loadingState").classList.remove("hidden");
+        $("errorState").classList.add("hidden");
         grid.classList.add("hidden");
-        emptyState.classList.add("hidden");
-
-        apiStatusBadge.innerHTML = `<span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span> Syncing mhw-db...`;
+        $("emptyState").classList.add("hidden");
+        badge.innerHTML = `<span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span> Syncing...`;
 
         try {
             const payload = await window.MHWService.fetchAllData(forceRefresh);
-            monsters = payload.monsters;
-
-            document.getElementById("heroMonsterCount").textContent = monsters.length;
+            state.monsters = payload.monsters;
+            $("heroMonsterCount").textContent = state.monsters.length;
             populateSpeciesFilter();
 
-            loadingState.classList.add("hidden");
+            $("loadingState").classList.add("hidden");
             grid.classList.remove("hidden");
             renderGrid();
 
-            apiStatusBadge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> MHW:I Live (${monsters.length})`;
+            const when = new Date(payload.fetchedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+            badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Synced ${esc(when)}`;
+            badge.title = `Data from ${payload.source}, cached ${payload.fetchedAt}`;
+
+            const hashName = decodeURIComponent((location.hash.match(/^#monster=(.+)$/) || [])[1] || "");
+            const fromHash = state.monsters.find((m) => m.name === hashName);
+            if (fromHash) openModal(fromHash, { skipHash: true });
         } catch (err) {
             console.error(err);
-            loadingState.classList.add("hidden");
-            errorState.classList.remove("hidden");
-            document.getElementById("errorMessage").textContent = err.message;
-            apiStatusBadge.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> API Offline`;
+            $("loadingState").classList.add("hidden");
+            $("errorState").classList.remove("hidden");
+            $("errorMessage").textContent = err.message;
+            badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Offline`;
         }
     }
 
-    // Event Listeners
-    searchInput.addEventListener("input", renderGrid);
+    /* ------------------------------------------------------------------ */
+    /* Events                                                             */
+    /* ------------------------------------------------------------------ */
+    let searchTimer;
+    searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderGrid, 120);
+    });
     classFilter.addEventListener("change", renderGrid);
     elementFilter.addEventListener("change", renderGrid);
+    sortSelect.addEventListener("change", renderGrid);
+    document.querySelectorAll("[data-rank-filter]").forEach((b) => b.addEventListener("click", () => setRankFilter(b.dataset.rankFilter)));
+    $("resetFiltersBtn").addEventListener("click", resetFilters);
+    $("emptyResetBtn").addEventListener("click", resetFilters);
 
-    document.getElementById("closeBtn").addEventListener("click", () => modal.close());
+    $("closeBtn").addEventListener("click", closeModal);
+    $("prevMonsterBtn").addEventListener("click", () => step(-1));
+    $("nextMonsterBtn").addEventListener("click", () => step(1));
     modal.addEventListener("click", (e) => {
-        if (e.target === modal) modal.close();
+        if (e.target === modal) closeModal(); // klik di luar kotak
+    });
+    document.addEventListener("keydown", (e) => {
+        if (!modal.open || e.target.matches("input, select, textarea")) return;
+        if (e.key === "ArrowLeft") step(-1);
+        if (e.key === "ArrowRight") step(1);
     });
 
-    document.querySelectorAll("#rankTabs .rank-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            if (!currentMonster) return;
-            renderRankContent(currentMonster, btn.dataset.rank);
-        });
+    $("rankTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".rank-btn");
+        if (!btn || btn.disabled || !state.current) return;
+        state.rank = btn.dataset.rank;
+        state.openSetId = null;
+        state.dropMethod = "all";
+        renderPanel();
     });
 
-    document.getElementById("dropMethodFilter").addEventListener("change", (e) => {
-        if (!currentMonster) return;
-        const rankDrops = currentMonster.drops[currentRank] || [];
-        renderDropsTable(rankDrops, e.target.value);
+    $("viewTabs").addEventListener("click", (e) => {
+        const tab = e.target.closest(".view-tab");
+        if (!tab || !state.current) return;
+        state.view = tab.dataset.view;
+        renderPanel();
     });
 
-    document.getElementById("refreshApiBtn").addEventListener("click", () => loadKompendium(true));
-    document.getElementById("retryBtn").addEventListener("click", () => loadKompendium(true));
+    $("viewPanel").addEventListener("click", (e) => {
+        const head = e.target.closest("[data-set-id]");
+        if (head) {
+            const id = Number(head.dataset.setId);
+            state.openSetId = state.openSetId === id ? null : id;
+            renderPanel();
+            if (state.openSetId) {
+                const el = $("viewPanel").querySelector(`[data-set-id="${id}"]`);
+                el && el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+            return;
+        }
+        const g = e.target.closest("[data-gender]");
+        if (g) {
+            state.gender = g.dataset.gender;
+            renderPanel();
+            return;
+        }
+        const method = e.target.closest("[data-method]");
+        if (method) {
+            state.dropMethod = method.dataset.method;
+            renderPanel();
+        }
+    });
 
-    // Boot
+    $("refreshApiBtn").addEventListener("click", () => loadKompendium(true));
+    $("retryBtn").addEventListener("click", () => loadKompendium(true));
+
     loadKompendium(false);
 })();

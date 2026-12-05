@@ -11,6 +11,7 @@
     const BASE_URL = "https://mhw-db.com";
     const CACHE_KEY = "mhwi_kompendium_data_v5"; // naikkan versi bila struktur data berubah
     const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+    const FETCH_TIMEOUT_MS = 60 * 1000; // armor/sets berukuran besar, beri waktu 60 detik untuk koneksi lambat
     const RANKS = ["low", "high", "master"];
 
     const ELEMENT_TYPES = new Set(["fire", "water", "thunder", "ice", "dragon"]);
@@ -265,13 +266,14 @@
             .sort((a, b) => b.quantity - a.quantity);
     }
 
-    function readCache() {
+    /** @param {boolean} allowExpired true = boleh pakai cache lama (dipakai saat API tidak bisa dihubungi) */
+    function readCache(allowExpired = false) {
         try {
             const raw = localStorage.getItem(CACHE_KEY);
             if (!raw) return null;
             const parsed = JSON.parse(raw);
             const age = Date.now() - new Date(parsed.fetchedAt).getTime();
-            if (parsed && Array.isArray(parsed.monsters) && parsed.monsters.length && age < CACHE_MAX_AGE_MS) {
+            if (parsed && Array.isArray(parsed.monsters) && parsed.monsters.length && (allowExpired || age < CACHE_MAX_AGE_MS)) {
                 return parsed;
             }
         } catch (e) {
@@ -395,18 +397,41 @@
             if (cached) return cached;
         }
 
-        const [monstersRes, armorSetsRes] = await Promise.all([
-            fetch(`${BASE_URL}/monsters`),
-            fetch(`${BASE_URL}/armor/sets`)
-        ]);
-
-        if (!monstersRes.ok || !armorSetsRes.ok) {
-            throw new Error(`HTTP Error (${monstersRes.status} / ${armorSetsRes.status}) saat menghubungi mhw-db.com`);
+        try {
+            const payload = await fetchFromApi();
+            writeCache(payload);
+            return payload;
+        } catch (err) {
+            // API mati / internet putus: tetap tampilkan data lama kalau pernah tersimpan
+            const stale = readCache(true);
+            if (stale) {
+                console.warn("mhw-db.com tidak bisa dihubungi, memakai cache lama:", err);
+                return { ...stale, stale: true };
+            }
+            throw err;
         }
+    }
 
-        const payload = buildPayload(await monstersRes.json(), await armorSetsRes.json());
-        writeCache(payload);
-        return payload;
+    async function fetchFromApi() {
+        // batas waktu supaya halaman tidak "loading" selamanya kalau server lambat
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        try {
+            const [monstersRes, armorSetsRes] = await Promise.all([
+                fetch(`${BASE_URL}/monsters`, { signal: controller.signal }),
+                fetch(`${BASE_URL}/armor/sets`, { signal: controller.signal })
+            ]);
+            if (!monstersRes.ok || !armorSetsRes.ok) {
+                throw new Error(`mhw-db.com answered with an error (HTTP ${monstersRes.status} / ${armorSetsRes.status}).`);
+            }
+            return buildPayload(await monstersRes.json(), await armorSetsRes.json());
+        } catch (err) {
+            if (err.name === "AbortError") throw new Error("mhw-db.com took too long to respond.");
+            if (err instanceof TypeError) throw new Error("Could not connect to mhw-db.com.");
+            throw err;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     window.MHWService = {

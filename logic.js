@@ -116,13 +116,12 @@
     }
 
     function filtersActive() {
-        return (
-            searchInput.value.trim() !== "" ||
-            classFilter.value !== "all" ||
-            elementFilter.value !== "all" ||
-            state.rankFilter !== "all" ||
-            sortSelect.value !== "name"
-        );
+        return searchInput.value.trim() !== "" || panelFilterCount() > 0;
+    }
+
+    /** Jumlah filter aktif di panel (dipakai untuk badge tombol "Filters" di HP) */
+    function panelFilterCount() {
+        return [classFilter.value !== "all", elementFilter.value !== "all", state.rankFilter !== "all", sortSelect.value !== "name"].filter(Boolean).length;
     }
 
     function resetFilters() {
@@ -170,11 +169,26 @@
         $("totalCount").textContent = state.monsters.length;
         $("emptyState").classList.toggle("hidden", rows.length > 0 || state.monsters.length === 0);
         $("resetFiltersBtn").classList.toggle("hidden", !filtersActive());
+        const n = panelFilterCount();
+        $("filterCount").textContent = n;
+        $("filterCount").classList.toggle("hidden", n === 0);
+        searchInput.parentElement.classList.toggle("has-value", searchInput.value !== "");
 
         grid.innerHTML = "";
         const frag = document.createDocumentFragment();
-        rows.forEach(({ m, match }) => frag.appendChild(buildCard(m, match, term)));
+        const animate = !state.cardsShown; // animasi masuk hanya saat pertama tampil, bukan tiap ketik
+        rows.forEach(({ m, match }, i) => {
+            const card = buildCard(m, match, term);
+            if (animate && i < 16) {
+                card.classList.add("is-entering");
+                card.style.animationDelay = `${i * 35}ms`;
+                // lepas kelas setelah selesai supaya efek hover (translateY) tetap jalan
+                card.addEventListener("animationend", () => { card.classList.remove("is-entering"); card.style.animationDelay = ""; }, { once: true });
+            }
+            frag.appendChild(card);
+        });
         grid.appendChild(frag);
+        if (rows.length) state.cardsShown = true;
     }
 
     function buildCard(m, match, term) {
@@ -216,7 +230,7 @@
                 </div>
                 <div class="mt-auto flex items-center justify-between pt-3 text-[11px] font-bold text-zinc-400">
                     <span>${plural(totalArmor(m), "armor set")}${m.hasDropData ? " &middot; drop rates" : ""}</span>
-                    <span class="text-amber-400">View details &rarr;</span>
+                    <span class="card-cta text-amber-400">View details <i aria-hidden="true">&rarr;</i></span>
                 </div>
             </div>
         `;
@@ -512,8 +526,19 @@
         $("viewPanel").parentElement.scrollTop = 0;
         document.querySelector(".modal-aside").scrollTop = 0;
 
-        if (!modal.open) modal.showModal();
-        if (!opts.skipHash) history.replaceState(null, "", `#monster=${encodeURIComponent(m.name)}`);
+        const wasOpen = modal.open;
+        if (!wasOpen) modal.showModal();
+        if (!opts.skipHash) {
+            const url = `#monster=${encodeURIComponent(m.name)}`;
+            // Entri history baru saat modal pertama dibuka, supaya tombol Back (HP/browser)
+            // menutup detail monster, bukan keluar dari website.
+            if (!wasOpen && !historyPushed) {
+                history.pushState({ kypModal: true }, "", url);
+                historyPushed = true;
+            } else {
+                history.replaceState(history.state, "", url);
+            }
+        }
     }
 
     function step(dir) {
@@ -526,17 +551,43 @@
         if (modal.open) modal.close();
     }
 
+    let historyPushed = false;
+    const pageHash = () => `${location.pathname}${location.search}#${(window.KYP && window.KYP.currentPage) || "guide"}`;
+
     modal.addEventListener("close", () => {
         state.current = null;
-        const page = (window.KYP && window.KYP.currentPage) || "guide";
-        history.replaceState(null, "", `${location.pathname}${location.search}#${page}`);
+        if (historyPushed) {
+            // ditutup lewat tombol X / Esc: buang entri history yang dibuat saat modal dibuka
+            historyPushed = false;
+            history.back();
+        } else {
+            history.replaceState(null, "", pageHash());
+        }
+    });
+
+    window.addEventListener("popstate", () => {
+        if (modal.open) {
+            historyPushed = false; // entri sudah dibuang oleh browser
+            modal.close();
+        } else {
+            // pastikan URL sesuai halaman yang sedang tampil
+            history.replaceState(null, "", pageHash());
+        }
     });
 
     /* ------------------------------------------------------------------ */
     /* Load                                                               */
     /* ------------------------------------------------------------------ */
+    let loading = false;
     async function loadKompendium(forceRefresh = false) {
+        if (loading) return; // cegah klik Refresh berkali-kali saat masih mengambil data
+        loading = true;
+        const refreshBtn = $("refreshApiBtn");
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add("is-loading");
         const badge = $("apiStatusBadge");
+        badge.classList.remove("badge-stale");
+        state.cardsShown = false;
         renderSkeleton();
         $("loadingState").classList.remove("hidden");
         $("errorState").classList.add("hidden");
@@ -559,8 +610,14 @@
             renderGrid();
 
             const when = new Date(payload.fetchedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-            badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Synced ${esc(when)}`;
-            badge.title = `Data from ${payload.source}, cached ${payload.fetchedAt}`;
+            if (payload.stale) {
+                badge.classList.add("badge-stale");
+                badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-400"></span> Offline copy · ${esc(when)}`;
+                badge.title = `mhw-db.com could not be reached, so a saved copy from ${payload.fetchedAt} is shown. Press Refresh to try again.`;
+            } else {
+                badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Synced ${esc(when)}`;
+                badge.title = `Data from ${payload.source}, cached ${payload.fetchedAt}`;
+            }
 
             const hashName = decodeURIComponent((location.hash.match(/^#monster=(.+)$/) || [])[1] || "");
             const fromHash = state.monsters.find((m) => m.name === hashName);
@@ -571,6 +628,10 @@
             $("errorState").classList.remove("hidden");
             $("errorMessage").textContent = err.message;
             badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Offline`;
+        } finally {
+            loading = false;
+            refreshBtn.disabled = false;
+            refreshBtn.classList.remove("is-loading");
         }
     }
 
@@ -603,10 +664,49 @@
         if (e.target === modal) closeModal(); // klik di luar kotak
     });
     document.addEventListener("keydown", (e) => {
-        if (!modal.open || e.target.matches("input, select, textarea")) return;
+        const typing = e.target.matches("input, select, textarea");
+        // "/" = langsung ke kolom pencarian (seperti GitHub/YouTube)
+        if (e.key === "/" && !typing && !modal.open && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault();
+            if (window.KYP.currentPage !== "guide" && window.KYP.showPage) window.KYP.showPage("guide");
+            searchInput.focus();
+            searchInput.select();
+            return;
+        }
+        if (!modal.open || typing) return;
         if (e.key === "ArrowLeft") step(-1);
         if (e.key === "ArrowRight") step(1);
     });
+    searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && searchInput.value) {
+            e.preventDefault();
+            searchInput.value = "";
+            renderGrid();
+        } else if (e.key === "Enter") {
+            searchInput.blur(); // tutup keyboard di HP
+        }
+    });
+
+    // Tombol "Filters" (HP): lipat / buka panel filter
+    const filterBar = document.querySelector(".filter-bar");
+    filterBar.classList.add("is-collapsed");
+    $("filterToggle").addEventListener("click", () => {
+        const collapsed = filterBar.classList.toggle("is-collapsed");
+        $("filterToggle").setAttribute("aria-expanded", String(!collapsed));
+    });
+
+    // Tombol kembali ke atas
+    const toTop = $("backToTop");
+    let ticking = false;
+    window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            toTop.classList.toggle("is-visible", window.scrollY > 700);
+            ticking = false;
+        });
+    }, { passive: true });
+    toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
     $("rankTabs").addEventListener("click", (e) => {
         const btn = e.target.closest(".rank-btn");

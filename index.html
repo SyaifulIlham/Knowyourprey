@@ -4,10 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Know Your Prey - MHW: Iceborne Field Guide</title>
+    <meta name="description" content="Monster Hunter: World &amp; Iceborne field guide: weaknesses, armor sets, material drops, a hunt planner and a progress roadmap, grouped by Low, High and Master Rank.">
+    <meta name="theme-color" content="#12110f">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,9 28,23 16,30 4,23 4,9' fill='%2312110f' stroke='%23f59e0b' stroke-width='2.5'/%3E%3Cpath d='M11 22l5-12 5 12-5-3z' fill='%23fbbf24'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="p-3 md:p-8">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <div class="mx-auto max-w-7xl">
     <!-- ================= HERO ================= -->
@@ -19,14 +27,15 @@
                     <span id="apiStatusBadge" class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-black/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200">
                         <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span> Connecting...
                     </span>
-                    <button id="refreshApiBtn" type="button" title="Ambil ulang data terbaru dari mhw-db.com" class="btn-ghost">
-                        &#x21bb; Refresh data
+                    <button id="refreshApiBtn" type="button" title="Fetch the latest data from mhw-db.com" class="btn-ghost">
+                        <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                        <span>Refresh data</span>
                     </button>
                 </div>
             </div>
             <div class="max-w-2xl py-8">
                 <p class="eyebrow mb-3">Monster Hunter: World &amp; Iceborne &middot; Field Guide</p>
-                <h1 class="text-4xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl">Know your<br><span class="text-amber-400">prey.</span></h1>
+                <h1 class="text-5xl font-black uppercase leading-[0.92] text-white sm:text-7xl">Know your<br><span class="text-amber-400">prey.</span></h1>
                 <p class="mt-5 max-w-xl text-sm leading-6 text-zinc-200 sm:text-base">Pick a monster to see its weaknesses, forgeable armor sets, and material drops &mdash; neatly grouped by Low, High, and Master Rank.</p>
                 <div class="mt-7 flex flex-wrap gap-3">
                     <button type="button" data-page="guide" class="btn-primary">Browse monsters <span aria-hidden="true">&rarr;</span></button>
@@ -44,15 +53,18 @@
     </header>
 
     <!-- ================= APP NAV ================= -->
-    <nav class="app-nav mb-6" aria-label="Main sections">
+    <nav class="app-nav mb-6" aria-label="Main sections" id="main-content" tabindex="-1">
         <button type="button" data-page="guide" class="app-tab is-active">
-            <span class="app-tab-title">Field Guide</span><span class="app-tab-sub">Browse all monsters</span>
+            <span class="app-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 7h6M9 11h6"/></svg></span>
+            <span class="min-w-0"><span class="app-tab-title">Field Guide</span><span class="app-tab-sub">Browse all monsters</span></span>
         </button>
         <button type="button" data-page="planner" class="app-tab">
-            <span class="app-tab-title">Hunt Planner</span><span class="app-tab-sub">Personal recommendation</span>
+            <span class="app-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+            <span class="min-w-0"><span class="app-tab-title">Hunt Planner</span><span class="app-tab-sub">Personal recommendation</span></span>
         </button>
         <button type="button" data-page="roadmap" class="app-tab">
-            <span class="app-tab-title">Progress Roadmap</span><span class="app-tab-sub">Early &rarr; endgame guide</span>
+            <span class="app-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg></span>
+            <span class="min-w-0"><span class="app-tab-title">Progress Roadmap</span><span class="app-tab-sub">Early &rarr; endgame guide</span></span>
         </button>
     </nav>
 
@@ -69,12 +81,20 @@
         <section class="filter-bar mb-6" aria-label="Search and filters">
             <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div class="md:col-span-5">
-                    <label for="searchInput" class="section-label mb-2 block">Search</label>
-                    <div class="relative">
-                        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden="true">&#x2315;</span>
-                        <input type="search" id="searchInput" class="hunt-input w-full pl-9 pr-3 text-sm" placeholder="Monster, material, armor set, or habitat..." autocomplete="off">
+                    <label for="searchInput" class="section-label mb-2 block max-md:sr-only">Search</label>
+                    <div class="flex gap-2">
+                        <div class="search-wrap relative min-w-0 flex-1">
+                            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input type="search" id="searchInput" class="hunt-input w-full pl-10 pr-10 text-sm" placeholder="Monster, material, armor set, or habitat..." autocomplete="off" aria-keyshortcuts="/">
+                            <kbd class="search-kbd" aria-hidden="true" title="Press / to search">/</kbd>
+                        </div>
+                        <button type="button" id="filterToggle" class="filter-toggle" aria-expanded="false" aria-controls="filterPanel">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                            Filters <span id="filterCount" class="filter-count hidden">0</span>
+                        </button>
                     </div>
                 </div>
+                <div id="filterPanel" class="filter-panel grid gap-3 md:col-span-7 md:grid-cols-7">
                 <div class="md:col-span-3">
                     <label for="classFilter" class="section-label mb-2 block">Species</label>
                     <select id="classFilter" class="hunt-select w-full px-3 text-sm">
@@ -100,9 +120,10 @@
                         <option value="armor">Most armor sets</option>
                     </select>
                 </div>
+                </div>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-3">
+            <div class="rank-filter-row mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-3">
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by rank">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Available in:</span>
                     <button type="button" class="chip is-active" data-rank-filter="all">All ranks</button>
@@ -178,21 +199,35 @@
                 <span class="step-no">3</span>
                 <div class="min-w-0 flex-1">
                     <p class="step-title">Your current equipment</p>
+                    <p class="field-group-label">Armor</p>
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="sm:col-span-2">
-                            <label for="plArmor" class="mb-1 block text-xs font-bold text-zinc-400">Armor set</label>
+                            <label for="plArmor" class="field-label">Armor set</label>
                             <select id="plArmor" class="hunt-select w-full px-3 text-sm"></select>
                         </div>
                         <div>
-                            <label for="plDefense" class="mb-1 block text-xs font-bold text-zinc-400">or total defense</label>
+                            <label for="plDefense" class="field-label">or total defense</label>
                             <input id="plDefense" type="number" min="0" inputmode="numeric" class="hunt-input w-full px-3 text-sm" placeholder="from equipment screen">
                         </div>
                         <div>
-                            <label for="plWeapon" class="mb-1 block text-xs font-bold text-zinc-400">Weapon type</label>
+                            <label for="plUpgrade" class="field-label">Upgrade level</label>
+                            <select id="plUpgrade" class="hunt-select w-full px-3 text-sm">
+                                <option value="base">Not upgraded (just forged)</option>
+                                <option value="max" selected>Fully upgraded (max level)</option>
+                                <option value="aug">Augmented (endgame)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-[11px] text-zinc-500">Wearing mixed pieces? Leave the armor set empty and type the total defense shown in your equipment screen. Choosing a set clears the typed defense.</p>
+
+                    <p class="field-group-label mt-4">Weapon</p>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label for="plWeapon" class="field-label">Weapon type</label>
                             <select id="plWeapon" class="hunt-select w-full px-3 text-sm"></select>
                         </div>
-                        <div class="sm:col-span-2 lg:col-span-1">
-                            <label for="plElement" class="mb-1 block text-xs font-bold text-zinc-400">Weapon element / status</label>
+                        <div>
+                            <label for="plElement" class="field-label">Element / status</label>
                             <select id="plElement" class="hunt-select w-full px-3 text-sm">
                                 <option value="none">None (raw)</option>
                                 <option value="fire">Fire</option><option value="water">Water</option><option value="thunder">Thunder</option>
@@ -201,22 +236,11 @@
                                 <option value="sleep">Sleep</option><option value="blast">Blast</option>
                             </select>
                         </div>
-                    </div>
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div class="sm:col-span-2 lg:col-span-2">
-                            <label for="plUpgrade" class="mb-1 block text-xs font-bold text-zinc-400">Armor upgrade level</label>
-                            <select id="plUpgrade" class="hunt-select w-full px-3 text-sm">
-                                <option value="base">Not upgraded (just forged)</option>
-                                <option value="max" selected>Fully upgraded (max level)</option>
-                                <option value="aug">Augmented (endgame)</option>
-                            </select>
-                        </div>
-                        <label class="flex items-center gap-2 self-end pb-3 text-xs font-bold text-zinc-300 sm:col-span-2">
+                        <label class="check-row sm:col-span-2">
                             <input id="plEvents" type="checkbox" class="h-4 w-4 accent-amber-500">
-                            Include event &amp; collab armor in recommendations
+                            <span>Include event &amp; collab armor in recommendations</span>
                         </label>
                     </div>
-                    <p class="mt-2 text-[11px] text-zinc-500">Wearing mixed pieces? Leave the armor set empty and type the total defense shown in your equipment screen. Choosing a set clears the typed defense.</p>
                 </div>
             </div>
 
@@ -247,10 +271,10 @@
         </div>
 
         <div class="filter-bar mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div id="rmRank" class="seg" role="tablist" aria-label="Rank">
-                <button type="button" data-rm-rank="low" class="is-active"><span class="dot bg-emerald-400"></span>Low Rank</button>
-                <button type="button" data-rm-rank="high"><span class="dot bg-amber-400"></span>High Rank</button>
-                <button type="button" data-rm-rank="master"><span class="dot bg-rose-400"></span>Master Rank</button>
+            <div id="rmRank" class="seg" role="radiogroup" aria-label="Rank">
+                <button type="button" role="radio" aria-checked="true" data-rm-rank="low" class="is-active"><span class="dot bg-emerald-400"></span>Low Rank</button>
+                <button type="button" role="radio" aria-checked="false" data-rm-rank="high"><span class="dot bg-amber-400"></span>High Rank</button>
+                <button type="button" role="radio" aria-checked="false" data-rm-rank="master"><span class="dot bg-rose-400"></span>Master Rank</button>
             </div>
             <div class="w-40">
                 <label id="rmLevelLabel" for="rmLevel" class="mb-1 block text-xs font-bold text-zinc-400">Your HR (optional)</label>
@@ -261,12 +285,40 @@
         <div id="rmStages" class="space-y-3"></div>
     </section>
 
-    <footer class="mt-10 border-t border-zinc-800 pt-5 text-xs leading-relaxed text-zinc-500">
-        Data from <a class="text-amber-300 hover:underline" href="https://docs.mhw-db.com" target="_blank" rel="noopener">mhw-db.com</a>.
-        Note: mhw-db only records drop rates for some monsters (Low &amp; High Rank), and Master Rank armor has no preview images.
-        Progression levels (HR/MR) are approximate guides.
+    <footer class="site-footer">
+        <div class="grid gap-6 sm:grid-cols-3">
+            <div>
+                <p class="footer-brand">Know your <span class="text-amber-400">prey.</span></p>
+                <p class="mt-2">A fan-made field guide for Monster Hunter: World &amp; Iceborne. Not affiliated with Capcom.</p>
+            </div>
+            <div>
+                <p class="section-label mb-2">Sections</p>
+                <ul class="space-y-1">
+                    <li><button type="button" data-page="guide" class="footer-link">Field Guide</button></li>
+                    <li><button type="button" data-page="planner" class="footer-link">Hunt Planner</button></li>
+                    <li><button type="button" data-page="roadmap" class="footer-link">Progress Roadmap</button></li>
+                </ul>
+            </div>
+            <div>
+                <p class="section-label mb-2">Shortcuts</p>
+                <ul class="space-y-1">
+                    <li><kbd>/</kbd> Search monsters</li>
+                    <li><kbd>&larr;</kbd> <kbd>&rarr;</kbd> Previous / next monster</li>
+                    <li><kbd>Esc</kbd> Close details</li>
+                </ul>
+            </div>
+        </div>
+        <p class="mt-6 border-t border-zinc-800/80 pt-4">
+            Data from <a class="text-amber-300 hover:underline" href="https://docs.mhw-db.com" target="_blank" rel="noopener">mhw-db.com</a>.
+            mhw-db only records drop rates for some monsters (Low &amp; High Rank), and Master Rank armor has no preview images.
+            Progression levels (HR/MR) are approximate guides.
+        </p>
     </footer>
 </div>
+
+<button type="button" id="backToTop" class="back-to-top" aria-label="Back to top" title="Back to top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+</button>
 
 <!-- ================= MONSTER DETAIL ================= -->
 <dialog id="monsterModal" aria-labelledby="modalName">
@@ -274,7 +326,7 @@
         <!-- Sticky top bar -->
         <div class="modal-topbar">
             <div class="min-w-0">
-                <p class="section-label">Target dossier</p>
+                <p class="section-label hidden sm:block">Target dossier</p>
                 <h2 id="modalName" class="truncate text-xl font-black uppercase text-white sm:text-2xl">Monster</h2>
             </div>
             <div class="flex items-center gap-2">

@@ -161,7 +161,6 @@
             b.setAttribute("aria-checked", active);
         });
         $("plLevelLabel").textContent = LEVEL_LABEL[plannerRank];
-        $("plLevel").max = plannerRank === "master" ? 999 : 999;
         $("plLevel").placeholder = plannerRank === "master" ? "e.g. 12" : "e.g. 20";
     }
 
@@ -483,7 +482,10 @@
         const errors = validate(input);
         $("plErrors").innerHTML = errors.map((x) => `<li>${esc(x)}</li>`).join("");
         $("plErrors").classList.toggle("hidden", !errors.length);
-        if (errors.length) return;
+        if (errors.length) {
+            $("plErrors").scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
         save(input);
         renderResult(analyze(input));
     }
@@ -509,7 +511,11 @@
 
     function renderRoadmap() {
         if (!data) return;
-        document.querySelectorAll("#rmRank [data-rm-rank]").forEach((b) => b.classList.toggle("is-active", b.dataset.rmRank === roadmapRank));
+        document.querySelectorAll("#rmRank [data-rm-rank]").forEach((b) => {
+            const active = b.dataset.rmRank === roadmapRank;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-checked", String(active));
+        });
         const rank = roadmapRank;
         const levelShort = rank === "master" ? "MR" : "HR";
         const ordered = orderedMonsters(rank);
@@ -600,7 +606,7 @@
         document.querySelectorAll("[data-page]").forEach((b) =>
             b.addEventListener("click", () => {
                 showPage(b.dataset.page);
-                if (b.closest(".hero")) document.querySelector(".app-nav").scrollIntoView({ behavior: "smooth" });
+                if (b.closest(".hero, .site-footer")) document.querySelector(".app-nav").scrollIntoView({ behavior: "smooth" });
             })
         );
 
@@ -618,6 +624,10 @@
         });
         $("plReset").addEventListener("click", () => {
             $("plannerForm").reset();
+            // kembalikan pilihan rank & daftar monster ke kondisi awal juga
+            plannerRank = "high";
+            renderRankButtons();
+            if (data) populateTargets();
             $("plResult").classList.add("hidden");
             $("plErrors").classList.add("hidden");
             save({});

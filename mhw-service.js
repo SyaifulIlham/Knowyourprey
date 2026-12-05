@@ -9,7 +9,7 @@
  */
 (function () {
     const BASE_URL = "https://mhw-db.com";
-    const CACHE_KEY = "mhwi_kompendium_data_v4"; // naikkan versi bila struktur data berubah
+    const CACHE_KEY = "mhwi_kompendium_data_v5"; // naikkan versi bila struktur data berubah
     const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
     const RANKS = ["low", "high", "master"];
 
@@ -187,8 +187,10 @@
                 rarity: piece.rarity || null,
                 imageMale: piece.assets?.imageMale || null,
                 imageFemale: piece.assets?.imageFemale || null,
+                // base = baru ditempa, max = di-upgrade penuh, augmented = setelah augment (endgame)
                 defense: piece.defense?.base || 0,
-                maxDefense: piece.defense?.augmented || piece.defense?.max || 0,
+                maxDefense: piece.defense?.max || piece.defense?.base || 0,
+                augDefense: piece.defense?.augmented || piece.defense?.max || piece.defense?.base || 0,
                 resistances: piece.resistances || { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 },
                 slots: (piece.slots || []).map((s) => s.rank),
                 skills: (piece.skills || []).map((s) => ({ name: s.skillName, level: s.level })),
@@ -203,10 +205,12 @@
         const totals = pieces.reduce(
             (acc, p) => {
                 acc.defense += p.defense;
+                acc.max += p.maxDefense;
+                acc.aug += p.augDefense;
                 Object.keys(acc.res).forEach((k) => (acc.res[k] += p.resistances?.[k] || 0));
                 return acc;
             },
-            { defense: 0, res: { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 } }
+            { defense: 0, max: 0, aug: 0, res: { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 } }
         );
 
         return {
@@ -217,6 +221,9 @@
             rank: (set.rank || "").toLowerCase(),
             hasImages: pieces.some((p) => p.imageMale || p.imageFemale),
             totalDefense: totals.defense,
+            maxDefense: totals.max,
+            augDefense: totals.aug,
+            rarity: Math.max(0, ...pieces.map((p) => p.rarity || 0)),
             totalResistances: totals.res,
             bonus: set.bonus
                 ? {
@@ -230,6 +237,13 @@
                 : null,
             pieces
         };
+    }
+
+    /** 3 material terbanyak untuk satu set (dipakai untuk menjelaskan dari mana set berasal) */
+    function topMaterials(set) {
+        const map = new Map();
+        set.pieces.forEach((p) => p.materials.forEach((m) => map.set(m.name, (map.get(m.name) || 0) + m.quantity)));
+        return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, quantity]) => ({ name, quantity }));
     }
 
     /** Ringkas total material yang dibutuhkan untuk menempa semua armor pada satu rank */
@@ -354,6 +368,11 @@
                 family: s.family,
                 variant: s.variant,
                 totalDefense: s.totalDefense,
+                maxDefense: s.maxDefense,
+                augDefense: s.augDefense,
+                rarity: s.rarity,
+                pieceCount: s.pieces.length,
+                keyMaterials: topMaterials(s),
                 totalResistances: s.totalResistances,
                 bonusName: s.bonus ? s.bonus.name : null,
                 owner: ownerBySetId.get(s.id) || null,

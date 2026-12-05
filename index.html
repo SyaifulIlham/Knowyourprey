@@ -202,7 +202,21 @@
                             </select>
                         </div>
                     </div>
-                    <p class="mt-2 text-[11px] text-zinc-500">Wearing mixed pieces? Leave the armor set empty and type the total defense shown in your equipment screen.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="sm:col-span-2 lg:col-span-2">
+                            <label for="plUpgrade" class="mb-1 block text-xs font-bold text-zinc-400">Armor upgrade level</label>
+                            <select id="plUpgrade" class="hunt-select w-full px-3 text-sm">
+                                <option value="base">Not upgraded (just forged)</option>
+                                <option value="max" selected>Fully upgraded (max level)</option>
+                                <option value="aug">Augmented (endgame)</option>
+                            </select>
+                        </div>
+                        <label class="flex items-center gap-2 self-end pb-3 text-xs font-bold text-zinc-300 sm:col-span-2">
+                            <input id="plEvents" type="checkbox" class="h-4 w-4 accent-amber-500">
+                            Include event &amp; collab armor in recommendations
+                        </label>
+                    </div>
+                    <p class="mt-2 text-[11px] text-zinc-500">Wearing mixed pieces? Leave the armor set empty and type the total defense shown in your equipment screen. Choosing a set clears the typed defense.</p>
                 </div>
             </div>
 
@@ -213,6 +227,11 @@
                 <span class="text-[11px] text-zinc-500">Your inputs are remembered on this device.</span>
             </div>
         </form>
+
+        <details class="guide-box mt-4">
+            <summary>Armor rarity &amp; max defense guide <span class="text-zinc-500">(what's the highest defense per rank?)</span></summary>
+            <div id="rarityGuide" class="mt-3 overflow-x-auto"></div>
+        </details>
 
         <div id="plResult" class="planner-result hidden" aria-live="polite"></div>
     </section>

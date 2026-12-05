@@ -103,6 +103,19 @@ window.PROGRESSION = (function () {
         { name: "Light Bowgun", style: "ranged" }, { name: "Heavy Bowgun", style: "ranged" }, { name: "Bow", style: "ranged" }
     ];
 
+    // Set event/collab (didapat dari event quest atau kolaborasi, bukan dari story biasa)
+    const EVENT_FAMILIES = new Set([
+        "Dante", "Aloy", "Ryu", "Sakura", "Geralt", "Ciri", "Astral", "Orion", "Diver", "Harvest", "Blossom",
+        "Butterfly M", "Origin", "Pulverizing Feather", "Guild Cross", "Dragonking Eyepatch", "Sealed Eyepatch",
+        "Shadow Shades", "Commission", "Faux Felyne", "Strategist", "Wiggler Head", "Kulu-Ya-Ku Head",
+        "Defender", "Guardian", "Banuk", "Claire", "Leon", "Shield-Weaver", "Black Belt", "Oolong", "Passion",
+        "Rose", "Sealed Dragon Cloth", "Duffel Penguin Mask", "Buff Body", "Wyverian Ears", "Acrobat Earrings",
+        "Showman Earrings", "Dragonseal Earrings", "Demonlord", "Azure Age", "Azure Starlord", "Drachen"
+    ]);
+
+    // Rentang rarity armor per rank (data mhw-db.com)
+    const RARITY_RANGE = { low: [1, 4], high: [5, 8], master: [9, 12] };
+
     function entry(rank, name) {
         const list = ORDER[rank] || [];
         const idx = list.findIndex(([n]) => n === name);
@@ -111,5 +124,41 @@ window.PROGRESSION = (function () {
         return { name, tier, order: idx, req: TIER_REQ[rank][tier], stage: STAGES.find((s) => s.tiers.includes(tier)) };
     }
 
-    return { TIER_REQ, STAGES, ORDER, STAGE_TIPS, AILMENT_INFO, WEAPON_TYPES, entry };
+    /**
+     * Kapan sebuah armor set realistis bisa ditempa.
+     * - set monster: mengikuti tahap monster pemiliknya
+     * - Gamma (High Rank) & Gamma+ (Master Rank): dari quest Tempered/Arch-Tempered/spesial di akhir rank
+     * - set event/collab: ditandai agar tidak direkomendasikan secara default
+     */
+    function setRequirement(set) {
+        const rank = set.rank;
+        const isEvent = EVENT_FAMILIES.has(set.family);
+        const isGamma = /Gamma/.test(set.variant);
+        let tier = 1;
+        if (set.owner) {
+            const e = entry(rank, set.owner);
+            tier = e ? e.tier : 3;
+        } else if (!isEvent) {
+            // set umum (Leather, Bone, Alloy, ...): pakai rarity sebagai patokan tahap
+            const [lo, hi] = RARITY_RANGE[rank] || [1, 12];
+            const pos = (set.rarity - lo) / Math.max(1, hi - lo); // 0..1
+            tier = Math.min(5, 1 + Math.round(pos * 4));
+        } else {
+            tier = 5;
+        }
+        if (isGamma) tier = 6;
+        return {
+            tier,
+            req: TIER_REQ[rank][tier],
+            isEvent,
+            isGamma,
+            note: isGamma
+                ? "Gamma set: from Tempered/Arch-Tempered or special quests at the end of this rank"
+                : isEvent
+                ? "Event / collaboration armor: needs a limited event quest"
+                : null
+        };
+    }
+
+    return { TIER_REQ, STAGES, ORDER, STAGE_TIPS, AILMENT_INFO, WEAPON_TYPES, RARITY_RANGE, EVENT_FAMILIES, entry, setRequirement };
 })();

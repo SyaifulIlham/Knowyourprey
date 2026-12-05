@@ -64,10 +64,45 @@
         return tier;
     }
 
-    function tierOfSet(set, rank) {
-        if (!set.owner) return 1; // set umum (Leather, Bone, Alloy...) dianggap tahap awal
-        const e = P.entry(rank, set.owner);
-        return e ? e.tier : 3;
+    function tierOfSet(set) {
+        return P.setRequirement(set).tier;
+    }
+
+    const UPGRADE_LABEL = { base: "not upgraded", max: "fully upgraded", aug: "augmented" };
+    /** Defense set pada level upgrade tertentu: base (baru ditempa), max (upgrade penuh), aug (augment) */
+    function defAt(set, level) {
+        if (level === "aug") return set.augDefense || set.maxDefense || set.totalDefense;
+        if (level === "max") return set.maxDefense || set.totalDefense;
+        return set.totalDefense;
+    }
+    /** Set lengkap 5 bagian dari story/monster (bukan event, bukan set 1 bagian seperti "Kulu-Ya-Ku Head") */
+    function isRegularFullSet(s) {
+        return s.pieceCount >= 5 && !P.setRequirement(s).isEvent;
+    }
+
+    /** Panduan rarity & defense maksimum per rank, dihitung dari data mhw-db.com */
+    function renderRarityGuide() {
+        const rows = RANKS.map((rank) => {
+            const [lo, hi] = P.RARITY_RANGE[rank];
+            const cells = [];
+            for (let r = lo; r <= hi; r++) {
+                const sets = data.armorSets.filter((s) => s.rank === rank && s.rarity === r && isRegularFullSet(s));
+                if (!sets.length) continue;
+                const rng = (k) => {
+                    const v = sets.map((s) => defAt(s, k));
+                    const a = Math.min(...v), b = Math.max(...v);
+                    return a === b ? `${a}` : `${a}–${b}`;
+                };
+                cells.push(`<tr><td><span class="rank-pill rank-${rank}">${RANK_SHORT[rank]}</span> Rarity ${r}${r === hi ? ' <span class="text-amber-300">(highest)</span>' : ""}</td><td>${rng("base")}</td><td class="font-bold text-white">${rng("max")}</td><td>${rng("aug")}</td></tr>`);
+            }
+            return cells.join("");
+        }).join("");
+        $("rarityGuide").innerHTML = `
+            <table class="guide-table">
+                <thead><tr><th>Rank &amp; rarity</th><th>Base (new)</th><th>Max level</th><th>Augmented</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="mt-2 text-[11px] text-zinc-500">Total defense of a full 5-piece set (event/collab sets excluded). "Max level" = every piece upgraded to its limit at the Smithy. "Augmented" = after endgame armor augments. Lower-rarity armor has more upgrade levels, so at max level it can sometimes match or beat higher-rarity armor.</p>`;
     }
 
     function setThumbs(set) {
@@ -102,7 +137,7 @@
         const groups = RANKS.map((r) => {
             const opts = data.armorSets
                 .filter((s) => s.rank === r)
-                .map((s) => `<option value="${s.id}">${esc(s.name)} · Def ${s.totalDefense}</option>`)
+                .map((s) => `<option value="${s.id}">${esc(s.name)} · R${s.rarity} · Def ${s.totalDefense}–${s.maxDefense}</option>`)
                 .join("");
             return `<optgroup label="${RANK_TITLES[r]} armor">${opts}</optgroup>`;
         }).join("");
@@ -113,6 +148,9 @@
         if (saved.element) $("plElement").value = saved.element;
         if (saved.armor) $("plArmor").value = saved.armor;
         if (saved.defense) $("plDefense").value = saved.defense;
+        if (saved.upgrade) $("plUpgrade").value = saved.upgrade;
+        $("plEvents").checked = !!saved.events;
+        renderRarityGuide();
         populateTargets(saved.target);
     }
 
@@ -156,6 +194,8 @@
             target: $("plTarget").value,
             armor: $("plArmor").value ? Number($("plArmor").value) : null,
             defense: parseInt($("plDefense").value, 10) || 0,
+            upgrade: $("plUpgrade").value || "max",
+            events: $("plEvents").checked,
             weapon: $("plWeapon").value,
             element: $("plElement").value
         };
@@ -185,14 +225,20 @@
 
         // 2) Defense
         const set = input.armor ? setById(input.armor) : null;
-        const myDefense = input.defense || (set ? set.totalDefense : 0);
+        const upgrade = input.upgrade || "max";
+        const typed = !!input.defense;
+        const myDefense = typed ? input.defense : set ? defAt(set, upgrade) : 0;
         const targetTier = prog ? prog.tier : 3;
-        const rankSets = data.armorSets.filter((s) => s.rank === rank);
-        const benchSets = rankSets.filter((s) => {
-            const t = tierOfSet(s, rank);
+        // hanya armor di rank yang dipilih (LR: rarity 1-4, HR: 5-8, MR: 9-12)
+        const rankSets = data.armorSets.filter((s) => s.rank === rank && s.pieceCount >= 3);
+        const regular = rankSets.filter(isRegularFullSet);
+        const benchSets = regular.filter((s) => {
+            const t = tierOfSet(s);
             return t >= targetTier - 1 && t <= targetTier;
         });
-        const benchmark = median((benchSets.length ? benchSets : rankSets).map((s) => s.totalDefense));
+        const benchmark = median((benchSets.length ? benchSets : regular).map((s) => defAt(s, upgrade)));
+        const rankMax = Math.max(0, ...regular.map((s) => s.maxDefense));
+        const rankAug = Math.max(0, ...regular.map((s) => s.augDefense));
         const ratio = benchmark ? myDefense / benchmark : 1;
         const rankMismatch = set && RANKS.indexOf(set.rank) < RANKS.indexOf(rank);
 
@@ -231,13 +277,22 @@
         }
 
         // 5) Armor yang disarankan untuk ditempa (yang sudah bisa dibuat di progres user)
-        const forgeTier = Math.max(Math.min(myTier, 6), 1);
+        const currentRes = set ? threatElements.reduce((n, el) => n + (set.totalResistances[el] || 0), 0) : 0;
         const scored = rankSets
-            .filter((s) => s.id !== (set && set.id) && tierOfSet(s, rank) <= forgeTier)
+            .filter((s) => s.id !== (set && set.id))
+            .filter((s) => s.owner !== m.name) // armor dari target sendiri baru bisa dibuat setelah mengalahkannya
+            .filter((s) => (input.events ? true : !P.setRequirement(s).isEvent))
+            .filter((s) => P.setRequirement(s).req <= level)
             .map((s) => {
                 const resBonus = threatElements.reduce((n, el) => n + (s.totalResistances[el] || 0), 0);
-                return { set: s, score: s.totalDefense + resBonus * 6 + (s.bonusName ? 6 : 0), resBonus };
+                const defDiff = myDefense ? defAt(s, upgrade) - myDefense : 0;
+                // alasan set ini layak direkomendasikan (harus benar-benar upgrade dari equipment sekarang)
+                const reasons = [];
+                if (!myDefense || defDiff > 0) reasons.push("Higher defense");
+                if (threatElements.length && resBonus > currentRes && defDiff >= -20) reasons.push(`Better ${threatElements.map(cap).join("/")} resistance`);
+                return { set: s, req: P.setRequirement(s), score: s.maxDefense + resBonus * 6 + (s.bonusName ? 6 : 0), resBonus, defDiff, reasons };
             })
+            .filter((x) => x.reasons.length)
             .sort((a, b) => b.score - a.score);
         const seenFamily = new Set();
         const armorPicks = [];
@@ -292,7 +347,7 @@
         }
 
         return {
-            m, rank, prog, level, levelShort, locked, set, myDefense, benchmark, ratio, rankMismatch, defStatus,
+            m, rank, prog, level, levelShort, locked, set, myDefense, benchmark, upgrade, typed, rankMax, rankAug, input, ratio, rankMismatch, defStatus,
             resChecks, weaponCheck, bestElements, bestStatus, bestStars, armorPicks, nextTargets, nextRank, finishedRank,
             prep, weaponTips, verdict
         };
@@ -312,10 +367,12 @@
             <div class="plan-card ${TONE_CLASS[r.defStatus.tone]}">
                 <div class="plan-card-head"><span>Defense check</span><span class="tone-pill">${r.defStatus.label}</span></div>
                 <div class="flex items-end justify-between gap-3">
-                    <div><div class="text-3xl font-black text-white">${r.myDefense}</div><div class="text-[11px] text-zinc-400">your defense${r.set ? ` (${esc(r.set.name)})` : ""}</div></div>
-                    <div class="text-right"><div class="text-lg font-black text-zinc-300">≈ ${r.benchmark}</div><div class="text-[11px] text-zinc-400">typical at this stage</div></div>
+                    <div><div class="text-3xl font-black text-white">${r.myDefense}</div><div class="text-[11px] text-zinc-400">your defense ${r.typed ? "(typed)" : r.set ? `(${esc(r.set.name)}, ${UPGRADE_LABEL[r.upgrade]})` : ""}</div></div>
+                    <div class="text-right"><div class="text-lg font-black text-zinc-300">≈ ${r.benchmark}</div><div class="text-[11px] text-zinc-400">typical at this stage (${UPGRADE_LABEL[r.upgrade]})</div></div>
                 </div>
                 <div class="meter mt-3"><span style="width:${defBar}%"></span><i style="left:${Math.round((1 / 1.4) * 100)}%"></i></div>
+                <p class="mt-2 text-[11px] text-zinc-400">Highest in ${RANK_TITLES[r.rank]}: <strong class="text-zinc-200">${r.rankMax}</strong> at max level, ${r.rankAug} augmented.</p>
+                ${r.typed && r.set ? `<p class="mt-1 text-[11px] text-zinc-500">Using your typed defense. ${esc(r.set.name)} is only used for resistances.</p>` : ""}
                 ${r.rankMismatch ? `<p class="mt-2 text-xs text-rose-300">⚠ ${RANK_TITLES[r.set.rank]} armor in a ${RANK_TITLES[r.rank]} quest takes much more damage.</p>` : ""}
             </div>`;
 
@@ -345,22 +402,40 @@
 
         const picks = r.armorPicks.length
             ? r.armorPicks
-                  .map(
-                      ({ set, resBonus }) => `
+                  .map(({ set, resBonus, req, reasons }) => {
+                      const mine = defAt(set, r.upgrade);
+                      const diff = r.myDefense ? mine - r.myDefense : 0;
+                      const mats = (set.keyMaterials || []).map((m) => `${esc(m.name)} ×${m.quantity}`).join(", ");
+                      const source = set.owner
+                          ? `Hunt <button type="button" class="font-bold text-amber-300 hover:underline" data-open-monster="${esc(set.owner)}">${esc(set.owner)}</button> for the materials.`
+                          : req.isEvent
+                          ? `Event / collab armor. Needs: ${mats || "event materials"}.`
+                          : `General set. Needs: ${mats || "common materials"}.`;
+                      return `
                 <div class="armor-card">
                     <div class="armor-card-head">
                         <div class="min-w-0">
                             <div class="truncate text-sm font-black uppercase text-white">${esc(set.name)}</div>
-                            <div class="mt-0.5 text-[11px] text-zinc-400">Def <strong class="text-zinc-200">${set.totalDefense}</strong>${r.myDefense ? ` <span class="${set.totalDefense >= r.myDefense ? "text-emerald-300" : "text-zinc-500"}">(${set.totalDefense - r.myDefense >= 0 ? "+" : ""}${set.totalDefense - r.myDefense})</span>` : ""}${resBonus ? ` · res vs threat ${resBonus > 0 ? "+" : ""}${resBonus}` : ""}${set.bonusName ? ` · <span class="text-amber-300">${esc(set.bonusName)}</span>` : ""}</div>
+                            <div class="mt-1 flex flex-wrap items-center gap-1">
+                                <span class="rank-pill rank-${set.rank}">${RANK_TITLES[set.rank]}</span>
+                                <span class="rarity-pill">Rarity ${set.rarity}</span>
+                                ${req.isEvent ? '<span class="rarity-pill is-event">Event</span>' : ""}
+                                ${reasons.map((x) => `<span class="reason-pill">${esc(x)}</span>`).join("")}
+                            </div>
                         </div>
                         <span class="variant-badge">${esc(set.variant)}</span>
                     </div>
+                    <div class="px-3.5 pb-2 text-[11px] text-zinc-400">
+                        Def <strong class="text-zinc-200">${set.totalDefense}</strong> new &rarr; <strong class="text-white">${set.maxDefense}</strong> max &middot; ${set.augDefense} aug
+                        ${r.myDefense ? `<span class="${diff >= 0 ? "text-emerald-300" : "text-rose-300"}">(${diff >= 0 ? "+" : ""}${diff} vs you, ${UPGRADE_LABEL[r.upgrade]})</span>` : ""}
+                        ${resBonus ? `<br>Resistance vs ${esc(r.m.name)}: ${resBonus > 0 ? "+" : ""}${resBonus}` : ""}${set.bonusName ? `<br>Set bonus: <span class="text-amber-300">${esc(set.bonusName)}</span>` : ""}
+                    </div>
                     <div class="piece-strip">${setThumbs(set)}</div>
-                    <div class="px-3.5 pb-3 text-[11px] text-zinc-400">${set.owner ? `Hunt <button type="button" class="font-bold text-amber-300 hover:underline" data-open-monster="${esc(set.owner)}">${esc(set.owner)}</button> for the materials.` : "Common set made from general materials."}</div>
-                </div>`
-                  )
+                    <div class="px-3.5 pb-3 text-[11px] text-zinc-400">${source}</div>
+                </div>`;
+                  })
                   .join("")
-            : `<div class="notice">No better armor found for your current progress. Your current set is already one of the best options.</div>`;
+            : `<div class="notice">No ${RANK_TITLES[r.rank]} armor you can forge at ${r.levelShort} ${r.level} beats your current gear in defense or resistance. Your equipment is already one of the best options; upgrade it to max level at the Smithy if you haven't yet.</div>`;
 
         const next = r.nextTargets.length
             ? `<div class="flex flex-wrap gap-2">${r.nextTargets
@@ -390,7 +465,7 @@
             ${next}
 
             <h4 class="planner-h">Recommended armor to forge</h4>
-            <p class="-mt-1 mb-2 text-xs text-zinc-400">Picked from sets you can already make at ${r.levelShort} ${r.level}, ranked by defense and resistance against ${esc(r.m.name)}'s attacks.</p>
+            <p class="-mt-1 mb-2 text-xs text-zinc-400">Only <strong class="text-zinc-200">${RANK_TITLES[r.rank]}</strong> armor (Rarity ${P.RARITY_RANGE[r.rank][0]}–${P.RARITY_RANGE[r.rank][1]}) that you can realistically forge at ${r.levelShort} ${r.level}, ranked by max-level defense and resistance against ${esc(r.m.name)}'s attacks. Gamma sets unlock around ${r.levelShort} ${P.TIER_REQ[r.rank][6]}+.${r.input.events ? "" : " Event/collab armor is hidden (enable it in the form)."}</p>
             <div class="armor-grid">${picks}</div>
 
             <h4 class="planner-h">Preparation checklist</h4>
@@ -418,9 +493,9 @@
     /* ------------------------------------------------------------------ */
     function bestSetsForTiers(rank, tiers, limit = 2) {
         const sets = data.armorSets
-            .filter((s) => s.rank === rank && s.owner)
-            .filter((s) => tiers.includes(tierOfSet(s, rank)))
-            .sort((a, b) => b.totalDefense + (b.bonusName ? 6 : 0) - (a.totalDefense + (a.bonusName ? 6 : 0)));
+            .filter((s) => s.rank === rank && s.owner && isRegularFullSet(s))
+            .filter((s) => tiers.includes(tierOfSet(s)))
+            .sort((a, b) => b.maxDefense + (b.bonusName ? 6 : 0) - (a.maxDefense + (a.bonusName ? 6 : 0)));
         const out = [];
         const fam = new Set();
         for (const s of sets) {
@@ -471,7 +546,7 @@
                                        (s) => `<div class="armor-card">
                                         <div class="armor-card-head"><div class="min-w-0">
                                             <div class="truncate text-sm font-black uppercase text-white">${esc(s.name)}</div>
-                                            <div class="text-[11px] text-zinc-400">Def <strong class="text-zinc-200">${s.totalDefense}</strong>${s.bonusName ? ` · <span class="text-amber-300">${esc(s.bonusName)}</span>` : ""} · from <button type="button" class="font-bold text-amber-300 hover:underline" data-open-monster="${esc(s.owner)}">${esc(s.owner)}</button></div>
+                                            <div class="text-[11px] text-zinc-400">R${s.rarity} · Def <strong class="text-zinc-200">${s.totalDefense}</strong> &rarr; ${s.maxDefense} max${s.bonusName ? ` · <span class="text-amber-300">${esc(s.bonusName)}</span>` : ""} · from <button type="button" class="font-bold text-amber-300 hover:underline" data-open-monster="${esc(s.owner)}">${esc(s.owner)}</button></div>
                                         </div><span class="variant-badge">${esc(s.variant)}</span></div>
                                         <div class="piece-strip">${setThumbs(s)}</div>
                                     </div>`
@@ -538,6 +613,9 @@
             })
         );
         $("plannerForm").addEventListener("submit", onSubmit);
+        $("plArmor").addEventListener("change", () => {
+            if ($("plArmor").value) $("plDefense").value = "";
+        });
         $("plReset").addEventListener("click", () => {
             $("plannerForm").reset();
             $("plResult").classList.add("hidden");

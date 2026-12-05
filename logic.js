@@ -359,7 +359,7 @@
                     <button type="button" class="armor-card-head" data-set-id="${set.id}" aria-expanded="${open}">
                         <div class="min-w-0">
                             <div class="truncate text-sm font-black uppercase tracking-wide text-white">${esc(set.name)}</div>
-                            <div class="mt-0.5 text-[11px] text-zinc-400">Defense <strong class="text-zinc-200">${set.totalDefense}</strong> &middot; ${bonus}</div>
+                            <div class="mt-0.5 text-[11px] text-zinc-400">Rarity ${set.rarity} &middot; Defense <strong class="text-zinc-200">${set.totalDefense}</strong> <span title="Fully upgraded (max level)">&rarr; ${set.maxDefense ?? set.totalDefense} max</span> &middot; ${bonus}</div>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
                             <span class="variant-badge">${esc(set.variant)}</span>
@@ -404,7 +404,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div><span class="mr-1.5 rounded-sm bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">${esc(p.type)}</span><strong class="text-sm text-zinc-100">${esc(p.name)}</strong></div>
                             <div class="flex items-center gap-3 text-[11px] text-zinc-400">
-                                <span>Def <strong class="text-zinc-200">${p.defense}</strong>${p.maxDefense ? ` <span class="text-zinc-500">(max ${p.maxDefense})</span>` : ""}</span>
+                                <span title="Base → fully upgraded → augmented">Def <strong class="text-zinc-200">${p.defense}</strong> <span class="text-zinc-500">&rarr; ${p.maxDefense ?? p.defense} max${p.augDefense ? ` &middot; ${p.augDefense} aug` : ""}</span></span>
                                 <span>Slots ${slots}</span>
                             </div>
                         </div>
